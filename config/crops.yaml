@@ -1,0 +1,91 @@
+# Crop calendar and data rules for version 1.
+#
+# Months are calendar months (1 = January). A season that crosses the new year
+# (rabi wheat) is tied to the year it is sown in, which matches how DES labels
+# crop years: "2020-21" -> 2020.
+#
+# Stage windows are broad, all-India approximations. They are good enough for
+# district-level features; a later version can make them state-specific.
+#
+# names:              how the crop is spelled in DES / data.gov.in files
+# seasons:            which DES seasons count as this crop's main season
+# production_unit:    unit used when a file has no unit column ("tonnes" or "bales")
+# force_production_unit: use production_unit even when the file states a unit
+#                     (DES files label cotton "Tonnes" although the numbers are bales)
+# yield_bounds_t_ha:  [min, max] plausible range. Only the max is used to remove
+#                     errors; low yields are handled in yields.aggregate_and_flag,
+#                     because crop failures in droughts are real data.
+
+crops:
+  rice:
+    names: ["Rice", "Paddy"]
+    seasons: ["Kharif", "Autumn", "Winter"]
+    production_unit: tonnes
+    yield_bounds_t_ha: [0.2, 8.0]
+    stages:
+      sowing: [6, 7]
+      vegetative: [7, 8]
+      flowering: [9]
+      grain_fill: [10]
+
+  wheat:
+    names: ["Wheat"]
+    seasons: ["Rabi"]
+    production_unit: tonnes
+    yield_bounds_t_ha: [0.3, 7.5]
+    stages:
+      sowing: [11, 12]
+      vegetative: [12, 1]
+      flowering: [2]
+      grain_fill: [3]
+
+  maize:
+    names: ["Maize"]
+    seasons: ["Kharif"]
+    production_unit: tonnes
+    yield_bounds_t_ha: [0.2, 12.0]
+    stages:
+      sowing: [6, 7]
+      vegetative: [7, 8]
+      flowering: [8]
+      grain_fill: [9]
+
+  cotton:
+    names: ["Cotton(lint)", "Cotton", "Cotton (lint)"]
+    seasons: ["Kharif", "Whole Year"]
+    # Cotton production is reported in bales of 170 kg. The India Data Portal
+    # export labels it "Tonnes", but the values only make sense as bales
+    # (e.g. 5.1 "t/ha" of lint in Nagaland; real lint yields are 0.3-0.8 t/ha).
+    production_unit: bales
+    force_production_unit: true
+    yield_bounds_t_ha: [0.03, 1.5]
+    stages:
+      sowing: [5, 6]
+      vegetative: [7, 8]
+      flowering: [9]
+      grain_fill: [10, 11]
+
+  soybean:
+    names: ["Soyabean", "Soybean"]
+    seasons: ["Kharif"]
+    production_unit: tonnes
+    yield_bounds_t_ha: [0.1, 4.0]
+    stages:
+      sowing: [6, 7]
+      vegetative: [7]
+      flowering: [8]
+      grain_fill: [9]
+
+  groundnut:
+    names: ["Groundnut"]
+    seasons: ["Kharif"]
+    production_unit: tonnes
+    yield_bounds_t_ha: [0.1, 5.0]
+    stages:
+      sowing: [6, 7]
+      vegetative: [7, 8]
+      flowering: [8]
+      grain_fill: [9]
+
+# Weight of one bale of cotton lint, in tonnes.
+bale_tonnes: 0.17

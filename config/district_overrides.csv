@@ -1,0 +1,5 @@
+source_state,source_district,district_id,note
+# Add one row per district name the automatic matcher gets wrong or cannot match.
+# source_state / source_district: spelling as it appears in the crop file
+# district_id: id from data/processed/districts.parquet (state-slug--district-slug)
+# Lines starting with # are ignored.

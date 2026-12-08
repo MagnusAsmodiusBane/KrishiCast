@@ -1,0 +1,12 @@
+State_Name,District_Name,Crop_Year,Season,Crop,Area,Production
+Maharashtra,PUNE,2005,Kharif     ,Rice,60000,90000
+Maharashtra,PUNE,2006,Kharif     ,Rice,61000,95000
+Maharashtra,PUNE,2007,Kharif     ,Rice,59000,88000
+Maharashtra,PUNE,2008,Kharif     ,Rice,60000,900000
+Maharashtra,PUNE,2005,Rabi       ,Rice,1000,2500
+Maharashtra,AHMADNAGAR,2005,Kharif     ,Cotton(lint),10000,20000
+Maharashtra,AHMADNAGAR,2005,Rabi       ,Wheat,50000,80000
+Maharashtra,AHMADNAGAR,2006,Rabi       ,Wheat,,70000
+Andhra Pradesh,WARANGAL,2005,Kharif     ,Rice,100000,250000
+Andhra Pradesh,WARANGAL,2005,Kharif     ,Sugarcane,5000,400000
+Atlantis,NOWHERE,2005,Kharif     ,Rice,100,200

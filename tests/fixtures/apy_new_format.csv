@@ -1,0 +1,6 @@
+State,District,Crop,Year,Season,Area,Area Units,Production,Production Units,Yield
+Punjab,LUDHIANA,Wheat,2019-20,Rabi,250000,Hectare,1250000,Tonnes,5.0
+Punjab,LUDHIANA,Rice,2019-20,Kharif,260000,Hectare,1690000,Tonnes,6.5
+Punjab,LUDHIANA,Cotton(lint),2019-20,Kharif,1000,Hectare,4000,Bales,0.68
+Telangana,WARANGAL,Rice,2019-20,Kharif,120000,Hectare,420000,Tonnes,3.5
+Telangana,WARANGAL,Rice,2019-20,Rabi,80000,Hectare,300000,Tonnes,3.75
