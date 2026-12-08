@@ -15,6 +15,8 @@
 # yield_bounds_t_ha:  [min, max] plausible range. Only the max is used to remove
 #                     errors; low yields are handled in yields.aggregate_and_flag,
 #                     because crop failures in droughts are real data.
+# gdd_base_c:         base temperature for growing degree days (development stops below it)
+# heat_threshold_c:   daily maximum above which heat stress is counted (matters most at flowering)
 
 crops:
   rice:
@@ -22,6 +24,8 @@ crops:
     seasons: ["Kharif", "Autumn", "Winter"]
     production_unit: tonnes
     yield_bounds_t_ha: [0.2, 8.0]
+    gdd_base_c: 10
+    heat_threshold_c: 35
     stages:
       sowing: [6, 7]
       vegetative: [7, 8]
@@ -33,6 +37,8 @@ crops:
     seasons: ["Rabi"]
     production_unit: tonnes
     yield_bounds_t_ha: [0.3, 7.5]
+    gdd_base_c: 5
+    heat_threshold_c: 32
     stages:
       sowing: [11, 12]
       vegetative: [12, 1]
@@ -44,6 +50,8 @@ crops:
     seasons: ["Kharif"]
     production_unit: tonnes
     yield_bounds_t_ha: [0.2, 12.0]
+    gdd_base_c: 10
+    heat_threshold_c: 35
     stages:
       sowing: [6, 7]
       vegetative: [7, 8]
@@ -59,6 +67,8 @@ crops:
     production_unit: bales
     force_production_unit: true
     yield_bounds_t_ha: [0.03, 1.5]
+    gdd_base_c: 15.5
+    heat_threshold_c: 38
     stages:
       sowing: [5, 6]
       vegetative: [7, 8]
@@ -70,6 +80,8 @@ crops:
     seasons: ["Kharif"]
     production_unit: tonnes
     yield_bounds_t_ha: [0.1, 4.0]
+    gdd_base_c: 10
+    heat_threshold_c: 35
     stages:
       sowing: [6, 7]
       vegetative: [7]
@@ -81,6 +93,8 @@ crops:
     seasons: ["Kharif"]
     production_unit: tonnes
     yield_bounds_t_ha: [0.1, 5.0]
+    gdd_base_c: 10
+    heat_threshold_c: 35
     stages:
       sowing: [6, 7]
       vegetative: [7, 8]

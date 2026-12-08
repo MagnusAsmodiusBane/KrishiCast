@@ -27,6 +27,9 @@ dependencies = [
     "typer>=0.12",
     "lxml>=5.0",
     "tifffile>=2024.1",
+    "lightgbm>=4.3",
+    "scikit-learn>=1.4",  # needed by lightgbm's LGBMRegressor
+    "imdlib>=0.4",  # IMD gridded rainfall downloads (file naming checked against 0.4)
 ]
 
 [project.optional-dependencies]
@@ -47,6 +50,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff.lint.isort]

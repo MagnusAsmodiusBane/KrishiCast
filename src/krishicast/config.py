@@ -57,6 +57,13 @@ class CropSpec:
     force_production_unit: bool
     yield_bounds_t_ha: tuple[float, float]
     stages: dict[str, tuple[int, ...]]
+    gdd_base_c: float = 10.0
+    heat_threshold_c: float = 35.0
+
+    @property
+    def sowing_month(self) -> int:
+        """First month of the season; earlier calendar months belong to the next year."""
+        return self.stages["sowing"][0]
 
 
 @dataclass(frozen=True)
@@ -85,6 +92,8 @@ def load_crop_config(path: Path | None = None) -> CropConfig:
             force_production_unit=bool(c.get("force_production_unit", False)),
             yield_bounds_t_ha=(float(c["yield_bounds_t_ha"][0]), float(c["yield_bounds_t_ha"][1])),
             stages={stage: tuple(months) for stage, months in c["stages"].items()},
+            gdd_base_c=float(c.get("gdd_base_c", 10.0)),
+            heat_threshold_c=float(c.get("heat_threshold_c", 35.0)),
         )
         for key, c in raw["crops"].items()
     }

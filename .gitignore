@@ -15,6 +15,11 @@ data/interim/*
 data/processed/*
 !data/**/.gitkeep
 
+# Model outputs: keep the small reports, not the large prediction files
+reports/*.parquet
+# Trained models are rebuilt with `krishicast train` (and baked into the Docker image later)
+models/
+
 # Local settings
 .env
 

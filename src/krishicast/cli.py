@@ -67,6 +67,18 @@ def forecast() -> None:
 
 
 @app.command()
+def rain(
+    start_year: int = typer.Option(None, help="First year (default: history start)"),
+    end_year: int = typer.Option(None, help="Last year (default: this year)"),
+) -> None:
+    """Download IMD 0.25-degree gridded rainfall and average it per district."""
+    from krishicast.data import rain_imd as mod
+
+    table = mod.run(start_year=start_year, end_year=end_year)
+    typer.echo(f"{len(table):,} district-days of IMD rainfall saved.")
+
+
+@app.command()
 def climate() -> None:
     """Download El Nino (Nino 3.4) and Indian Ocean Dipole indices."""
     from krishicast.data import climate as mod
@@ -82,6 +94,54 @@ def soil(force: bool = typer.Option(False, help="Re-download cached map tiles"))
 
     table = mod.run(force=force)
     typer.echo(f"Soil saved for {len(table)} districts.")
+
+
+@app.command()
+def features(
+    drop_suspect: bool = typer.Option(
+        False, help="Leave out yields flagged suspect_low (for comparison runs)"
+    ),
+    rain: str = typer.Option("auto", help="Rainfall source: auto, imd or power"),
+) -> None:
+    """Build the model feature table (data/processed/features.parquet)."""
+    from krishicast.ml import features as mod
+
+    table = mod.run(drop_suspect=drop_suspect, rain=rain)
+    typer.echo(f"{len(table):,} rows x {table.shape[1]} columns saved.")
+
+
+@app.command()
+def train(
+    test_years: int = typer.Option(8, help="How many of the latest years to test on"),
+    spatial: bool = typer.Option(
+        False, help="Also hold out districts: test on districts never seen in training"
+    ),
+    models: str = typer.Option("last_year,trend,lightgbm", help="Comma-separated models"),
+) -> None:
+    """Evaluate models year by year, write reports/, and save the final LightGBM model."""
+    from krishicast.ml import train as mod
+
+    metrics = mod.run(n_test_years=test_years, spatial=spatial, model_names=models.split(","))
+    overall = metrics[metrics["crop"] == "all"][
+        ["model", "n", "rmse_t_ha", "mape_pct", "r2", "skill_vs_trend", "skill_area_w"]
+    ]
+    typer.echo(overall.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    name = "metrics_unseen_districts.md" if spatial else "metrics.md"
+    typer.echo(f"Per-crop results: reports/{name}")
+
+
+@app.command()
+def experiment(
+    test_years: int = typer.Option(8, help="How many of the latest years to test on"),
+    round_: int = typer.Option(2, "--round", help="Which set of experiments (1 or 2)"),
+) -> None:
+    """Compare model setups (raw vs relative weather, weighting, ...) in one table."""
+    from krishicast.ml import experiments as mod
+
+    result = mod.run(n_test_years=test_years, round_=round_)
+    cols = ["rmse_t_ha", "skill", "var_explained", "skill_area_w"]
+    typer.echo(result[cols].to_string(float_format=lambda v: f"{v:.3f}"))
+    typer.echo(f"Per-crop skill: reports/experiments_round{round_}_*.md")
 
 
 @app.command("load-db")

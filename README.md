@@ -5,9 +5,9 @@ official district crop statistics with daily weather, soil and El Niño / Indian
 Dipole signals, and (in later phases) serves forecasts through a FastAPI backend and a
 React map dashboard.
 
-> **Status: phase 1 of 5, the data foundation.** The pipeline below downloads, cleans,
-> validates and loads every data source into PostgreSQL. Modelling, the API and the
-> dashboard come next.
+> **Status: phase 2 of 5, the model.** Phase 1 (data pipeline) is complete; phase 2 has
+> the feature table, baselines and a LightGBM model with year-by-year evaluation. The
+> PyTorch sequence model, prediction intervals and the API come next.
 
 ## What phase 1 does
 
@@ -16,6 +16,7 @@ React map dashboard.
 | `krishicast districts` | District boundaries ([INDIAN-SHAPEFILES](https://github.com/datta07/INDIAN-SHAPEFILES), MIT) | ~785 districts with an interior point, plus a simplified GeoJSON for the map |
 | `krishicast yields` | Ministry of Agriculture (DES) district-wise area, production, yield | `crop_yield`: one row per district × crop × year, in t/ha |
 | `krishicast weather` | [NASA POWER](https://power.larc.nasa.gov/) daily agroclimatology, 1997 → today | `weather_daily`: Tmax, Tmin, rain, radiation, humidity, root-zone soil wetness |
+| `krishicast rain` | [IMD](https://imdpune.gov.in/) 0.25° gridded daily rainfall (rain-gauge based) | `rain_imd.parquet`: district-average daily rainfall; replaces NASA POWER rainfall in the features |
 | `krishicast forecast` | [Open-Meteo](https://open-meteo.com/) 16-day forecast | `weather_forecast`, stored per issue date |
 | `krishicast climate` | NOAA CPC relative Niño 3.4 and Dipole Mode Index | `climate_index`, monthly |
 | `krishicast soil` | [ISRIC SoilGrids 2.0](https://soilgrids.org/) maps via WCS | `soil`: district-average texture, organic carbon, pH, CEC, nitrogen (0–30 cm) |
@@ -60,6 +61,7 @@ krishicast yields
 krishicast climate
 krishicast forecast
 krishicast weather     # ~800 requests; resumable if interrupted
+krishicast rain        # IMD gridded rainfall, ~25 MB per year; resumable
 krishicast soil        # 84 map tiles (~60 MB) for all of India; resumable
 krishicast load-db
 ```
@@ -122,6 +124,69 @@ the full history for a point in one request and is built for agricultural modell
 supplies all observed weather. Open-Meteo supplies only the 16-day forecast (~16 batched
 requests a day). Phase 2 bias-corrects the forecast against POWER so the two join cleanly.
 
+## Phase 2: features and models
+
+```bash
+krishicast features            # -> data/processed/features.parquet (~1 min)
+krishicast train               # evaluate, write reports/, save models/lightgbm.txt
+krishicast train --spatial     # also test on districts the model never saw
+krishicast experiment          # compare model setups side by side (reports/experiments_*.md)
+```
+
+Rainfall comes from IMD's gridded dataset when `krishicast rain` has been run
+(`--rain power` switches back to NASA POWER for comparison).
+
+**Feature table** (one row per district × crop × season year):
+
+- *Growth-stage weather*: for each crop's sowing, vegetative, flowering and grain-fill
+  months (from `config/crops.yaml`): rainfall, mean Tmax/Tmin, growing degree days,
+  heat-stress days, longest dry spell, radiation, humidity, soil wetness, plus
+  whole-season totals. Rabi months after the new year count towards the sowing year.
+- *Climate drivers*: El Niño (Niño 3.4) for Apr–Jun, Jun–Sep and Oct–Dec; Indian Ocean
+  Dipole for Jun–Sep and Sep–Nov.
+- *History*: last year's yield, the previous 5-year mean and a linear trend, all computed
+  from **earlier years only**.
+- *Soil* (district averages; gaps filled from the 3 nearest districts) and *location*.
+
+**Models**: two baselines (last year's yield; the district trend) and LightGBM, which
+predicts the relative departure from trend, `(yield − trend) / trend`, so one model serves
+crops whose yields differ tenfold. Model inputs come from an allow-list, so current-year
+area or production can never leak in.
+
+**Evaluation**: for each of the last 8 years *Y*, a model trained only on years before *Y*
+predicts *Y*. With `--spatial`, districts are also split into 5 groups and each group is
+predicted by a model that never saw it. Scores are RMSE, MAE, MAPE, R² and
+**skill = 1 − RMSE_model / RMSE_trend**. Results land in `reports/metrics.md`.
+
+### Results so far
+
+Out-of-sample, test years 2015–2022 (15,992 district-crop-years), each year predicted by a
+model trained only on earlier years:
+
+| Model | RMSE (t/ha) | Skill vs trend | Variation explained* |
+| --- | --- | --- | --- |
+| District trend (baseline) | 0.565 | 0 | 0 |
+| Last year's yield (baseline) | 0.622 | −10.1% | — |
+| First LightGBM: raw weather, NASA POWER rainfall | 0.552 | 2.2% | 4.3% |
+| Best setup, NASA POWER rainfall | 0.537 | 4.9% | 9.5% |
+| **Default model, IMD gridded rainfall** | **0.528** | **6.6%** | **12.7%** |
+| Default model, districts never seen in training | 0.529 | 6.4% | 12.3% |
+
+\* Share of the year-to-year variation the trend misses that the model explains:
+1 − (RMSE / RMSE_trend)².
+
+What moved the numbers (`reports/experiments_round*.md`): expressing weather relative to
+each district's normal; dropping El Niño and state as direct inputs (with only ~15 years of
+history, both let the model memorise particular years and regions); area-weighted
+training; and switching rainfall from a single NASA POWER point to district-averaged IMD
+gridded rainfall. Rain-fed crops gain most (cotton, soybean); irrigated wheat and rice are
+shielded from weather, so they gain least. Skill is almost unchanged for districts the model
+has never seen, so it is learning weather effects, not memorising districts.
+
+The tests include a synthetic world with known weather effects (February heat cuts wheat
+yields; monsoon rain lifts rice) to check that the pipeline finds real signal and that no
+future information reaches a model.
+
 ## Project layout
 
 ```text
@@ -131,6 +196,7 @@ src/krishicast/
   cli.py                `krishicast` command
   data/                 one module per source + names, crosswalk, validation
   db/                   SQLAlchemy models, engine, bulk upsert loader
+  ml/                   features, baselines, LightGBM, evaluation, training
 alembic/                database migrations
 tests/                  unit and end-to-end tests on small fixture files
 data/                   raw / interim / processed (git-ignored)
@@ -159,8 +225,8 @@ the full test suite, including the PostgreSQL COPY fast path.
 
 ## Roadmap
 
-1. **Data foundation** ← you are here
-2. ML core: growth-stage features, baselines, LightGBM + PyTorch, rolling-year and
+1. **Data foundation** (done)
+2. **ML core** ← in progress: growth-stage features, baselines, LightGBM + PyTorch, rolling-year and
    unseen-district evaluation, conformal intervals, SHAP, El Niño-aware scenarios
 3. Backend: FastAPI, precomputed forecasts, what-if scenarios, daily refresh job
 4. Frontend: React + TypeScript map dashboard
