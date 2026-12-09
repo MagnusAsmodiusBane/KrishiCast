@@ -106,9 +106,11 @@ def _rain_detail(feature: str, row: pd.Series) -> str | None:
 
 def _history_detail(row: pd.Series) -> str:
     lag1, mean5 = row.get("yield_lag1"), row.get("yield_mean5")
+    lag = int(row.get("history_lag", 1) or 1) if pd.notna(row.get("history_lag", 1)) else 1
     parts = []
     if lag1 is not None and pd.notna(lag1):
-        parts.append(f"last year {lag1:.2f}")
+        when = "last year" if lag == 1 else f"{int(row['year']) - lag}"
+        parts.append(f"{when} {lag1:.2f}")
     if mean5 is not None and pd.notna(mean5):
         parts.append(f"5-yr avg {mean5:.2f}")
     return (", ".join(parts) + " t/ha") if parts else ""

@@ -49,11 +49,14 @@ def yields() -> None:
 
 
 @app.command()
-def weather(force: bool = typer.Option(False, help="Re-download cached districts")) -> None:
+def weather(
+    force: bool = typer.Option(False, help="Re-download cached districts"),
+    recent: bool = typer.Option(False, help="Refresh only the last 15 months (for nowcasts)"),
+) -> None:
     """Download daily weather history from NASA POWER."""
     from krishicast.data import weather_power as mod
 
-    table = mod.run(force=force)
+    table = mod.run(force=force, recent=recent)
     typer.echo(f"{len(table)} district-days saved.")
 
 
@@ -102,12 +105,16 @@ def features(
         False, help="Leave out yields flagged suspect_low (for comparison runs)"
     ),
     rain: str = typer.Option("auto", help="Rainfall source: auto, imd or power"),
+    history_lag: int = typer.Option(
+        None, help="Years official yields trail the season (default: from the data)"
+    ),
 ) -> None:
     """Build the model feature table (data/processed/features.parquet)."""
     from krishicast.ml import features as mod
 
-    table = mod.run(drop_suspect=drop_suspect, rain=rain)
-    typer.echo(f"{len(table):,} rows x {table.shape[1]} columns saved.")
+    table = mod.run(drop_suspect=drop_suspect, rain=rain, history_lag=history_lag)
+    lag = int(table["history_lag"].iloc[0])
+    typer.echo(f"{len(table):,} rows x {table.shape[1]} columns saved (yield history lag {lag}).")
 
 
 @app.command()
@@ -166,6 +173,47 @@ def explain(
     from krishicast.ml import explain as mod
 
     typer.echo(mod.run(district=district, crop=crop, year=year))
+
+
+@app.command()
+def nowcast(
+    crop: str = typer.Option(..., help="Crop, e.g. wheat"),
+    district: str = typer.Option(None, help="One district id (default: all)"),
+    as_of: str = typer.Option(None, help="Date, e.g. 2026-12-01 (default: latest weather)"),
+    year: int = typer.Option(None, help="Season year (default: the season under way)"),
+    analogs: str = typer.Option("all", help="Fill the rest of the season from: all | enso"),
+    top: int = typer.Option(10, help="Rows to print"),
+) -> None:
+    """This season's forecast from the weather so far plus past years' weather."""
+    from krishicast.ml import nowcast as mod
+
+    res = mod.run_live(crop, district=district, as_of=as_of, year=year, method=analogs)
+    r0 = res.iloc[0]
+    n_analogs = len(str(r0["analogs"]).split(","))
+    typer.echo(
+        f"{crop} {int(r0['year'])}: weather to {r0['as_of']} ({r0['season_observed']:.0%} of "
+        f"season); rest of season from {n_analogs} past years ({analogs}); "
+        f"Nino 3.4 now {r0['nino_state']:+.2f}; latest official yields: {r0['latest_yield_year']}"
+    )
+    cols = ["district_id", "trend_pred", "nowcast", "lower", "upper", "change_vs_trend_pct"]
+    cols = [c for c in cols if c in res]
+    typer.echo(res[cols].head(top).to_string(index=False, float_format=lambda v: f"{v:.2f}"))
+    typer.echo(f"All {len(res)} districts: reports/nowcast_{crop}_{int(r0['year'])}.csv")
+
+
+@app.command("nowcast-backtest")
+def nowcast_backtest(
+    test_years: int = typer.Option(8, help="How many of the latest years to test on"),
+    compare: bool = typer.Option(False, help="Also try El Nino analogs (vs all past years)"),
+    reuse: bool = typer.Option(False, help="Rewrite reports from the saved backtest (fast)"),
+) -> None:
+    """Replay past seasons: accuracy at 0-100% of the season observed."""
+    from krishicast.ml import nowcast as mod
+
+    summary = mod.run_backtest(n_test_years=test_years, compare=compare, reuse=reuse)
+    cols = ["method", "fraction", "n", "rmse_t_ha", "skill_vs_trend", "var_explained"]
+    typer.echo(summary[cols].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    typer.echo("Details: reports/nowcast.md")
 
 
 @app.command("load-db")

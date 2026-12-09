@@ -117,6 +117,41 @@ def test_history_uses_only_earlier_years():
     assert np.isnan(before.loc[2003, "trend_pred"])  # fewer than 5 earlier years
 
 
+def test_history_lag_hides_yields_not_yet_published():
+    years = np.arange(2000, 2016)
+    y = pd.DataFrame(
+        {
+            "district_id": "a",
+            "crop": "rice",
+            "year": years,
+            "yield_t_ha": 1.0 + 0.1 * (years - 2000),
+            "area_ha": 1000.0 + years,
+        }
+    )
+    h = history_features(y, lag=3).set_index("year")
+    # 2015 may only use yields up to 2012.
+    assert h.loc[2015, "yield_lag1"] == pytest.approx(2.2)
+    assert h.loc[2015, "yield_mean5"] == pytest.approx(np.mean([1.8, 1.9, 2.0, 2.1, 2.2]))
+    assert h.loc[2015, "trend_pred"] == pytest.approx(2.5)  # line extended 3 years
+    assert h.loc[2015, "area_lag1_log"] == pytest.approx(np.log1p(1000.0 + 2012))
+    # Changing 2013 and 2014 changes nothing for 2015.
+    y2 = y.copy()
+    y2.loc[y2["year"].isin([2013, 2014]), "yield_t_ha"] = 99.0
+    pd.testing.assert_series_equal(
+        h.loc[2015], history_features(y2, lag=3).set_index("year").loc[2015]
+    )
+    with pytest.raises(ValueError):
+        history_features(y, lag=0)
+
+
+def test_auto_history_lag_follows_the_stalest_crop():
+    from krishicast.ml.features import auto_history_lag
+
+    y = pd.DataFrame({"crop": ["rice", "rice", "wheat"], "year": [2022, 2023, 2022]})
+    assert auto_history_lag(y, pd.Timestamp("2026-12-09")) == 4
+    assert auto_history_lag(y, pd.Timestamp("2023-01-01")) == 1
+
+
 def test_current_year_area_and_production_are_never_features(table):
     cols = feature_columns(table)
     for leaky in ("area_ha", "production_t", "yield_t_ha", "yield_anomaly", "quality_flag"):

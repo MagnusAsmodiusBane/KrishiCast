@@ -133,6 +133,8 @@ krishicast train --spatial     # also test on districts the model never saw
 krishicast experiment          # compare model setups side by side (reports/experiments_*.md)
 krishicast intervals           # calibrated 80% prediction ranges
 krishicast explain             # why each forecast is what it is
+krishicast nowcast-backtest    # accuracy as the season unfolds (--reuse: rewrite reports fast)
+krishicast nowcast --crop wheat  # this season's forecast, updated with the weather so far
 ```
 
 Rainfall comes from IMD's gridded dataset when `krishicast rain` has been run
@@ -146,8 +148,12 @@ Rainfall comes from IMD's gridded dataset when `krishicast rain` has been run
   whole-season totals. Rabi months after the new year count towards the sowing year.
 - *Climate drivers*: El Niño (Niño 3.4) for Apr–Jun, Jun–Sep and Oct–Dec; Indian Ocean
   Dipole for Jun–Sep and Sep–Nov.
-- *History*: last year's yield, the previous 5-year mean and a linear trend, all computed
-  from **earlier years only**.
+- *History*: the latest published yield, the 5-year mean and a linear trend, all computed
+  from **published years only**. Official district yields trail the season by several
+  years (in this data, 2022 is the latest wheat year for the 2026 season), so with
+  `--history-lag N` a season-Y forecast only sees yields up to Y − N. The default works
+  the lag out from the data, and the same lag is used for training, the backtest and live
+  forecasts.
 - *Soil* (district averages; gaps filled from the 3 nearest districts) and *location*.
 
 **Models**: two baselines (last year's yield; the district trend) and LightGBM, which
@@ -163,7 +169,7 @@ predicted by a model that never saw it. Scores are RMSE, MAE, MAPE, R² and
 ### Results so far
 
 Out-of-sample, test years 2015–2022 (15,992 district-crop-years), each year predicted by a
-model trained only on earlier years:
+model trained only on earlier years, with a 1-year history lag (last year's yield known):
 
 | Model | RMSE (t/ha) | Skill vs trend | Variation explained* |
 | --- | --- | --- | --- |
@@ -176,6 +182,20 @@ model trained only on earlier years:
 
 \* Share of the year-to-year variation the trend misses that the model explains:
 1 − (RMSE / RMSE_trend)².
+
+**Realistic setting: 4-year history lag.** Official district yields trail the season (the
+latest wheat year here is 2022, for the 2026 season), so the deployed model only sees
+yields up to Y − 4. Same test years (15,213 district-crop-years with enough history):
+
+| Model | RMSE (t/ha) | Skill vs trend | Variation explained |
+| --- | --- | --- | --- |
+| District trend, extended 4 years | 0.717 | 0 | 0 |
+| Latest published yield (4 years old) | 0.719 | −0.4% | — |
+| **Default model** | **0.622** | **13.3%** | **24.8%** |
+
+Skill vs trend is higher than with a 1-year lag, but accuracy is not: RMSE grows from
+0.528 to 0.622 t/ha. A trend extended 4 years is a much weaker baseline, and the model
+recovers more of it. Both settings are reported so that neither number is read alone.
 
 What moved the numbers (`reports/experiments_round*.md`): expressing weather relative to
 each district's normal; dropping El Niño and state as direct inputs (with only ~15 years of
@@ -214,6 +234,53 @@ Every forecast comes with an **80% range** and the **reasons** behind it:
   yields really fall inside.
 - *Explanations* are exact TreeSHAP values from LightGBM (`pred_contrib`), converted to
   t/ha and grouped into readable drivers. They add up: trend + contributions = forecast.
+
+### In-season nowcast
+
+```bash
+krishicast nowcast-backtest --compare     # replay 2009-2022 (~20 min)
+krishicast weather --recent               # refresh the last 15 months of weather (minutes)
+krishicast forecast                       # next 16 days (Open-Meteo)
+krishicast climate                        # latest El Niño reading
+krishicast nowcast --crop wheat           # this season, every district
+krishicast nowcast --crop wheat --district punjab--ludhiana --analogs enso
+```
+
+A forecast made at sowing knows nothing about the season's weather; one made at harvest
+knows all of it. In between, the nowcast completes the season with scenarios: weather
+observed so far, then the 16-day forecast, then the rest of the season borrowed from each
+earlier year. Each scenario goes through the trained model and the nowcast is their median.
+With `--analogs enso`, only the 8 years whose El Niño state at the same time of year was
+closest are used.
+
+The backtest replays every season at 0%, 25%, 50%, 75% and 100% of the season, with
+models trained only on earlier years and analog years only from before the target year.
+Results, test years 2015-2022 (15,992 district-crop-years), 1-year history lag:
+
+| Season observed | Skill, 1-year lag | Skill, 4-year lag (deployed) | Variation explained, 4-year lag |
+| --- | --- | --- | --- |
+| 0% (at sowing) | 3.9% | 12.4% | 23.3% |
+| 25% | 4.0% | 12.5% | 23.5% |
+| 50% | 4.6% | 12.7% | 23.7% |
+| 75% | 5.7% | 13.0% | 24.3% |
+| 100% (harvest) | 6.5% | 13.3% | 24.8% |
+
+80% ranges contain 82-84% of actual yields at every stage (`reports/nowcast.md`).
+
+Even before sowing the model beats the trend (recent yields, soil and area carry
+information); weather adds the rest as it arrives: about 2.6 points of skill with a
+1-year lag, about 1 point with the realistic 4-year lag, where most of the gain comes from
+correcting the stale trend. **El Niño analogs did not help**: they
+matched or trailed using all earlier years at every stage (3.3% vs 3.9% skill at sowing),
+consistent with phase 2a, where El Niño as a direct input also hurt. With only ~12-25
+earlier seasons, keeping 8 of them adds more sampling noise than the weak district-level
+El Niño signal removes, so all years is the default and El Niño matching is an option.
+
+The first live run exposed a gap: last season's yield was always known in the backtest
+but never live, and live forecasts came out shifted (86% of districts below trend, median
+−6.5%). Training, backtesting and forecasting now share one publication lag, so the
+scores describe the situation the live forecast is actually in. After the fix, the
+2026 wheat nowcast is centred on the trend (median −2.1%, 61% of districts below).
 
 ## Project layout
 

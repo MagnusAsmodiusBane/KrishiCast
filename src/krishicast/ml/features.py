@@ -132,8 +132,29 @@ def stage_weather_features(
     return out.reset_index(drop=True)
 
 
-def add_weather_anomalies(
+def weather_normals(
     stage: pd.DataFrame, baseline_years: tuple[int, int] = BASELINE_YEARS
+) -> pd.DataFrame:
+    """Each district's mean stage weather over ``baseline_years`` (index: district_id).
+
+    Sorted and averaged in float64, so the result does not depend on row order or the
+    pandas version: averaging float32 columns can differ in the last digits between
+    platforms, which is enough to tip a district across a tree split."""
+    cols = [c for c in stage.columns if c not in NON_WEATHER_COLUMNS]
+    lo, hi = baseline_years
+    base = stage[(stage["year"] >= lo) & (stage["year"] <= hi)]
+    base = base.sort_values(["district_id", "year"])
+    values = base[cols].astype("float64").assign(district_id=base["district_id"].to_numpy())
+    return values.groupby("district_id", sort=True)[cols].mean()
+
+
+NON_WEATHER_COLUMNS = ("district_id", "year", "analog")
+
+
+def add_weather_anomalies(
+    stage: pd.DataFrame,
+    baseline_years: tuple[int, int] = BASELINE_YEARS,
+    normals: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Express each stage-weather feature relative to the district's own normal.
 
@@ -146,12 +167,13 @@ def add_weather_anomalies(
 
     "Normal" is the district's mean over ``baseline_years``. It uses weather
     only (never yields), so it cannot leak the target.
+
+    Columns besides the stage weather (``NON_WEATHER_COLUMNS``) are passed through.
     """
-    feature_cols = [c for c in stage.columns if c not in ("district_id", "year")]
-    lo, hi = baseline_years
-    base = stage[(stage["year"] >= lo) & (stage["year"] <= hi)]
-    normals = base.groupby("district_id")[feature_cols].mean()
-    aligned = normals.reindex(stage["district_id"]).to_numpy()
+    feature_cols = [c for c in stage.columns if c not in NON_WEATHER_COLUMNS]
+    if normals is None:  # pass stored normals to score new seasons (the nowcast does)
+        normals = weather_normals(stage, baseline_years)
+    aligned = normals.reindex(columns=feature_cols).reindex(stage["district_id"]).to_numpy()
     values = stage[feature_cols].to_numpy(dtype="float64")
     new = {}
     for j, col in enumerate(feature_cols):
@@ -204,31 +226,43 @@ def climate_features(climate: pd.DataFrame, years: range) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 
 
-def history_features(yields: pd.DataFrame) -> pd.DataFrame:
+def history_features(yields: pd.DataFrame, lag: int = 1) -> pd.DataFrame:
     """For each district-crop-year, features computed from *earlier* years only.
 
-    * ``yield_lag1``: last year's yield (NaN if last year is missing)
-    * ``yield_mean5``: mean of the up to 5 previous available years
-    * ``trend_pred``: a linear trend fitted on up to the previous 15 years,
-      evaluated at this year (needs at least 5 earlier years)
-    * ``area_lag1_log``: log of last year's sown area
+    ``lag`` is how many years official yields trail the season: with ``lag=3`` a
+    2026 forecast may only use yields up to 2023, as a real forecaster would. The
+    same lag is used for training, the backtest and live forecasts, so the scores
+    describe the situation the live forecast is really in.
+
+    * ``yield_lag1``: the yield ``lag`` years earlier, the latest one published
+      (NaN if that year is missing). With ``lag=1``, last year's yield.
+    * ``yield_mean5``: mean of the up to 5 latest published years
+    * ``trend_pred``: a linear trend fitted on up to 15 published years and
+      extended to this year (needs at least 5 years)
+    * ``area_lag1_log``: log of the sown area in the latest published year
     * ``yield_volatility``: how much the district's yields scatter around that
       trend (std of residuals / mean yield). Not a model input: it scales the
       prediction ranges, so volatile districts get wider ones.
     """
+    if lag < 1:
+        raise ValueError("lag must be at least 1 (this year's yield is the target)")
     rows = []
     for (did, crop), g in yields.sort_values("year").groupby(["district_id", "crop"]):
         years = g["year"].to_numpy()
         values = g["yield_t_ha"].to_numpy()
         areas = g["area_ha"].to_numpy()
-        for i, year in enumerate(years):
-            past = years < year
-            py, pv = years[past], values[past]
-            lag1 = values[i - 1] if i > 0 and years[i - 1] == year - 1 else np.nan
-            area_lag1 = areas[i - 1] if i > 0 and years[i - 1] == year - 1 else np.nan
+        by_year = dict(zip(years, range(len(years)), strict=True))
+        for year in years:
+            published = years <= year - lag
+            py, pv = years[published], values[published]
+            ok = ~np.isnan(pv)
+            py, pv = py[ok], pv[ok]
+            j = by_year.get(year - lag)
+            lag1 = values[j] if j is not None else np.nan
+            area_lag1 = areas[j] if j is not None else np.nan
             mean5 = pv[-5:].mean() if len(pv) else np.nan
             trend = volatility = np.nan
-            recent = py >= year - TREND_WINDOW_YEARS
+            recent = py > year - lag - TREND_WINDOW_YEARS
             if recent.sum() >= MIN_TREND_YEARS:
                 slope, intercept = np.polyfit(py[recent], pv[recent], 1)
                 trend = slope * year + intercept
@@ -296,11 +330,12 @@ def build_feature_table(
     soil: pd.DataFrame,
     districts: pd.DataFrame,
     crops: CropConfig,
+    history_lag: int = 1,
 ) -> pd.DataFrame:
     weather = weather.copy()
     weather["date"] = pd.to_datetime(weather["date"])
     weather, names = add_district_codes(weather)
-    history = history_features(yields)
+    history = history_features(yields, lag=history_lag)
 
     parts = []
     for key, spec in crops.crops.items():
@@ -321,6 +356,7 @@ def build_feature_table(
 
     # The target the models learn: departure from the district's own trend.
     table["yield_anomaly"] = table["yield_t_ha"] - table["trend_pred"]
+    table["history_lag"] = history_lag
     first = ["district_id", "state", "crop", "year", "yield_t_ha", "yield_anomaly", "trend_pred"]
     rest = [c for c in table.columns if c not in first]
     return table[first + rest].sort_values(["crop", "district_id", "year"]).reset_index(drop=True)
@@ -337,9 +373,20 @@ def fill_missing_soil(soil: pd.DataFrame, districts: pd.DataFrame, k: int = 3) -
     return merged[["district_id", *cols]]
 
 
-def run(drop_suspect: bool = False, rain: str = "auto") -> pd.DataFrame:
+def auto_history_lag(yields: pd.DataFrame, today: pd.Timestamp | None = None) -> int:
+    """The delay a live forecast faces now: this year minus the oldest of the crops'
+    latest yield years (e.g. 2026 - 2022 = 4)."""
+    today = today or pd.Timestamp.today()
+    latest = yields.groupby("crop")["year"].max().min()
+    return max(1, int(today.year - latest))
+
+
+def run(
+    drop_suspect: bool = False, rain: str = "auto", history_lag: int | None = None
+) -> pd.DataFrame:
     """``rain``: "imd" (IMD gridded rainfall), "power" (NASA POWER) or "auto"
-    (IMD when its file exists)."""
+    (IMD when its file exists). ``history_lag``: years official yields trail the
+    season (None: worked out from the data, see :func:`auto_history_lag`)."""
     from krishicast.ml import io
 
     settings = get_settings()
@@ -367,8 +414,21 @@ def run(drop_suspect: bool = False, rain: str = "auto") -> pd.DataFrame:
                 missing,
             )
     soil = fill_missing_soil(data["soil"], data["districts"])
+    if history_lag is None:
+        history_lag = auto_history_lag(yields)
+    log.info(
+        "Yield history lag: %d year(s) (forecasts use yields up to year - %d)",
+        history_lag,
+        history_lag,
+    )
     table = build_feature_table(
-        yields, weather, data["climate"], soil, data["districts"], load_crop_config()
+        yields,
+        weather,
+        data["climate"],
+        soil,
+        data["districts"],
+        load_crop_config(),
+        history_lag=history_lag,
     )
     table["rain_source"] = source
     out = settings.processed_dir / "features.parquet"

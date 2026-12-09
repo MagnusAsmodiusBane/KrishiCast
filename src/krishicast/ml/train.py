@@ -104,6 +104,7 @@ def save_model(model: LightGBMModel, table, metrics, test_years, models_dir: Pat
     meta = {
         "version": __version__,
         "rain_source": str(table["rain_source"].iloc[0]) if "rain_source" in table else "power",
+        "history_lag": int(table["history_lag"].iloc[0]) if "history_lag" in table else 1,
         "area_weighted": model.area_weighted,
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "target": "relative anomaly (yield - trend) / trend",

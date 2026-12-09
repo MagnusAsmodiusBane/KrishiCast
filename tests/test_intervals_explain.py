@@ -182,3 +182,9 @@ def test_drivers_add_up_to_forecast_minus_trend():
     hist = table.set_index("driver").loc["Recent yield history"]
     assert hist["impact_t_ha"] == pytest.approx(-0.3) and "last year 1.80" in hist["detail"]
     assert "0 mm" in table.set_index("driver").loc["Rain at flowering", "detail"]
+
+
+def test_history_detail_names_the_latest_published_year():
+    row = pd.Series({"year": 2026, "history_lag": 4, "yield_lag1": 2.5, "yield_mean5": 2.4})
+    assert explain._history_detail(row) == "2022 2.50, 5-yr avg 2.40 t/ha"
+    assert explain._history_detail(row.drop("history_lag")).startswith("last year 2.50")

@@ -2,122 +2,122 @@
 
 ```text
 tamil-nadu--salem  maize  2022
-  Trend: 10.63 t/ha   Forecast: 9.22 t/ha   80% range: 6.87-12.74 t/ha
+  Trend: 13.52 t/ha   Forecast: 10.88 t/ha   80% range: 8.18-16.99 t/ha
   Actual: 8.14 t/ha
   Why:
-    Recent yield history: last year 7.78, 5-yr avg 9.30 t/ha       -2.17 t/ha
-    Usual adjustment for this crop                                 +0.70 t/ha
-    Hot days during early growth: 16 fewer than normal             -0.10 t/ha
-    Sunshine during early growth: -1.2 MJ/m² per day vs normal     -0.08 t/ha
-    Sunshine over the season: -0.7 MJ/m² per day vs normal         +0.06 t/ha
-    Other smaller effects: 45 more                                 +0.18 t/ha
-    Total change from trend                                        -1.41 t/ha
-
-tamil-nadu--perambalur  maize  2022
-  Trend: 10.36 t/ha   Forecast: 9.02 t/ha   80% range: 4.49-15.81 t/ha
-  Actual: 9.12 t/ha
-  Why:
-    Recent yield history: last year 9.07, 5-yr avg 9.31 t/ha       -2.13 t/ha
-    Usual adjustment for this crop                                 +0.67 t/ha
-    Hot days during early growth: 18 fewer than normal             -0.09 t/ha
-    Sunshine during early growth: -1.2 MJ/m² per day vs normal     -0.08 t/ha
-    Sunshine over the season: -0.7 MJ/m² per day vs normal         +0.06 t/ha
-    Other smaller effects: 45 more                                 +0.23 t/ha
-    Total change from trend                                        -1.34 t/ha
-
-tamil-nadu--namakkal  maize  2022
-  Trend: 8.63 t/ha   Forecast: 7.33 t/ha   80% range: 5.59-9.94 t/ha
-  Actual: 7.80 t/ha
-  Why:
-    Recent yield history: last year 8.05, 5-yr avg 7.78 t/ha       -1.62 t/ha
-    Usual adjustment for this crop                                 +0.55 t/ha
-    Hot days during early growth: 16 fewer than normal             -0.08 t/ha
-    Sunshine during early growth: -1.2 MJ/m² per day vs normal     -0.08 t/ha
-    Rain at flowering: 204 mm vs normal 109 mm (+87%)              -0.07 t/ha
-    Other smaller effects: 45 more                                 -0.00 t/ha
-    Total change from trend                                        -1.30 t/ha
-
-tamil-nadu--tiruchirappalli  maize  2022
-  Trend: 9.04 t/ha   Forecast: 7.79 t/ha   80% range: 4.46-12.79 t/ha
-  Actual: 8.75 t/ha
-  Why:
-    Recent yield history: last year 9.03, 5-yr avg 8.39 t/ha       -1.89 t/ha
-    Usual adjustment for this crop                                 +0.57 t/ha
-    Hot days during early growth: 16 fewer than normal             -0.08 t/ha
-    Sunshine during early growth: -1.1 MJ/m² per day vs normal     -0.06 t/ha
-    Rain over the season: 402 mm vs normal 320 mm (+26%)           +0.06 t/ha
-    Other smaller effects: 45 more                                 +0.15 t/ha
-    Total change from trend                                        -1.25 t/ha
+    Recent yield history: 2018 10.64, 5-yr avg 9.95 t/ha           -5.59 t/ha
+    Usual adjustment for this crop                                 +2.69 t/ha
+    Location                                                       +0.49 t/ha
+    Soil                                                           +0.23 t/ha
+    Hot days during early growth: 16 fewer than normal             -0.11 t/ha
+    Other smaller effects: 45 more                                 -0.35 t/ha
+    Total change from trend                                        -2.65 t/ha
 
 tamil-nadu--viluppuram  maize  2022
-  Trend: 9.48 t/ha   Forecast: 8.32 t/ha   80% range: 6.19-11.51 t/ha
+  Trend: 11.93 t/ha   Forecast: 9.42 t/ha   80% range: 6.53-15.97 t/ha
   Actual: 7.80 t/ha
   Why:
-    Recent yield history: last year 8.06, 5-yr avg 8.21 t/ha       -1.84 t/ha
-    Usual adjustment for this crop                                 +0.61 t/ha
-    Hot days during early growth: 16 fewer than normal             -0.09 t/ha
-    Rain over the season: 382 mm vs normal 319 mm (+20%)           +0.07 t/ha
-    Area sown last year                                            -0.06 t/ha
-    Other smaller effects: 45 more                                 +0.17 t/ha
-    Total change from trend                                        -1.16 t/ha
+    Recent yield history: 2018 7.60, 5-yr avg 8.74 t/ha            -4.71 t/ha
+    Usual adjustment for this crop                                 +2.26 t/ha
+    Area sown last year                                            -0.19 t/ha
+    Location                                                       +0.18 t/ha
+    Longest dry spell at flowering: +3 days vs normal              -0.12 t/ha
+    Other smaller effects: 45 more                                 +0.08 t/ha
+    Total change from trend                                        -2.51 t/ha
+
+tamil-nadu--krishnagiri  maize  2022
+  Trend: 10.34 t/ha   Forecast: 7.98 t/ha   80% range: 4.71-15.38 t/ha
+  Actual: 8.24 t/ha
+  Why:
+    Recent yield history: 2018 7.60, 5-yr avg 7.49 t/ha            -4.21 t/ha
+    Usual adjustment for this crop                                 +1.93 t/ha
+    Area sown last year                                            -0.17 t/ha
+    Location                                                       +0.16 t/ha
+    Rain at flowering: 310 mm vs normal 108 mm (+188%)             -0.13 t/ha
+    Other smaller effects: 45 more                                 +0.06 t/ha
+    Total change from trend                                        -2.37 t/ha
+
+tamil-nadu--theni  maize  2022
+  Trend: 10.53 t/ha   Forecast: 8.29 t/ha   80% range: 5.01-15.75 t/ha
+  Actual: 7.80 t/ha
+  Why:
+    Recent yield history: 2018 7.60, 5-yr avg 8.03 t/ha            -4.19 t/ha
+    Usual adjustment for this crop                                 +2.06 t/ha
+    Location                                                       +0.38 t/ha
+    Area sown last year                                            -0.19 t/ha
+    Rain at flowering: 286 mm vs normal 124 mm (+131%)             -0.14 t/ha
+    Other smaller effects: 45 more                                 -0.15 t/ha
+    Total change from trend                                        -2.24 t/ha
+
+tamil-nadu--namakkal  maize  2022
+  Trend: 10.58 t/ha   Forecast: 8.37 t/ha   80% range: 5.50-14.88 t/ha
+  Actual: 7.80 t/ha
+  Why:
+    Recent yield history: 2018 7.60, 5-yr avg 8.04 t/ha            -4.29 t/ha
+    Usual adjustment for this crop                                 +2.09 t/ha
+    Location                                                       +0.40 t/ha
+    Area sown last year                                            -0.19 t/ha
+    Soil                                                           +0.18 t/ha
+    Other smaller effects: 45 more                                 -0.41 t/ha
+    Total change from trend                                        -2.22 t/ha
+
+maharashtra--palghar  rice  2022
+  Trend: 1.09 t/ha   Forecast: 2.41 t/ha   80% range: 2.12-2.83 t/ha
+  Actual: 2.38 t/ha
+  Why:
+    Recent yield history: 2018 1.76, 5-yr avg 2.27 t/ha            +0.97 t/ha
+    Usual adjustment for this crop                                 +0.27 t/ha
+    Area sown last year                                            +0.03 t/ha
+    Location                                                       -0.01 t/ha
+    Longest dry spell at flowering: -4 days vs normal              +0.01 t/ha
+    Other smaller effects: 45 more                                 +0.05 t/ha
+    Total change from trend                                        +1.32 t/ha
+
+karnataka--gadag  maize  2022
+  Trend: 1.26 t/ha   Forecast: 2.49 t/ha   80% range: 2.11-3.35 t/ha
+  Actual: 2.59 t/ha
+  Why:
+    Recent yield history: 2018 1.40, 5-yr avg 2.29 t/ha            +0.84 t/ha
+    Usual adjustment for this crop                                 +0.29 t/ha
+    Area sown last year                                            +0.02 t/ha
+    Location                                                       +0.01 t/ha
+    Sunshine over the season: -0.9 MJ/m² per day vs normal         +0.01 t/ha
+    Other smaller effects: 45 more                                 +0.05 t/ha
+    Total change from trend                                        +1.23 t/ha
+
+haryana--rewari  rice  2022
+  Trend: 1.32 t/ha   Forecast: 2.49 t/ha   80% range: 2.00-3.19 t/ha
+  Actual: 2.45 t/ha
+  Why:
+    Recent yield history: 2018 2.50, 5-yr avg 2.56 t/ha            +0.88 t/ha
+    Usual adjustment for this crop                                 +0.29 t/ha
+    Area sown last year                                            -0.03 t/ha
+    Rain at flowering: 218 mm vs normal 95 mm (+130%)              -0.02 t/ha
+    Soil                                                           +0.02 t/ha
+    Other smaller effects: 45 more                                 +0.02 t/ha
+    Total change from trend                                        +1.17 t/ha
 
 chhattisgarh--bemetara  rice  2022
-  Trend: 2.07 t/ha   Forecast: 2.80 t/ha   80% range: 2.19-3.58 t/ha
+  Trend: 1.07 t/ha   Forecast: 2.16 t/ha   80% range: 1.93-2.49 t/ha
   Actual: 3.29 t/ha
   Why:
-    Usual adjustment for this crop                                 +0.16 t/ha
-    Area sown last year                                            +0.07 t/ha
-    Soil                                                           +0.04 t/ha
-    Rain over the season: 1032 mm vs normal 1094 mm (-6%)          +0.03 t/ha
-    Soil moisture over the season: +0.03 vs normal                 +0.03 t/ha
-    Other smaller effects: 45 more                                 +0.41 t/ha
-    Total change from trend                                        +0.74 t/ha
-
-maharashtra--buldhana  maize  2022
-  Trend: 1.99 t/ha   Forecast: 2.73 t/ha   80% range: 2.02-3.79 t/ha
-  Actual: 2.99 t/ha
-  Why:
-    Recent yield history: last year 2.95, 5-yr avg 2.17 t/ha       +0.17 t/ha
-    Usual adjustment for this crop                                 +0.14 t/ha
-    Soil moisture over the season: +0.11 vs normal                 +0.04 t/ha
-    Rain over the season: 687 mm vs normal 718 mm (-4%)            +0.03 t/ha
-    Soil                                                           +0.02 t/ha
-    Other smaller effects: 45 more                                 +0.32 t/ha
-    Total change from trend                                        +0.74 t/ha
-
-maharashtra--parbhani  soybean  2022
-  Trend: 0.78 t/ha   Forecast: 1.41 t/ha   80% range: 0.88-1.99 t/ha
-  Actual: 1.56 t/ha
-  Why:
-    Recent yield history: last year 0.42, 5-yr avg 0.96 t/ha       +0.23 t/ha
-    Usual adjustment for this crop                                 +0.06 t/ha
-    Area sown last year                                            +0.05 t/ha
-    Soil                                                           +0.03 t/ha
-    Longest dry spell during early growth: -5 days vs normal       +0.02 t/ha
+    Recent yield history: 2018 1.35, 5-yr avg 1.48 t/ha            +0.47 t/ha
+    Usual adjustment for this crop                                 +0.27 t/ha
+    Soil                                                           +0.05 t/ha
+    Area sown last year                                            +0.04 t/ha
+    Sunshine at flowering: -2.5 MJ/m² per day vs normal            +0.03 t/ha
     Other smaller effects: 45 more                                 +0.24 t/ha
-    Total change from trend                                        +0.63 t/ha
+    Total change from trend                                        +1.09 t/ha
 
-madhya-pradesh--seoni  rice  2022
-  Trend: 2.31 t/ha   Forecast: 2.91 t/ha   80% range: 2.10-3.91 t/ha
-  Actual: 3.34 t/ha
+karnataka--ramanagara-bengaluru-south  maize  2022
+  Trend: 1.57 t/ha   Forecast: 2.65 t/ha   80% range: 2.14-3.82 t/ha
+  Actual: 3.91 t/ha
   Why:
-    Recent yield history: last year 2.23, 5-yr avg 2.01 t/ha       -0.24 t/ha
-    Usual adjustment for this crop                                 +0.17 t/ha
-    Area sown last year                                            +0.09 t/ha
-    Soil                                                           +0.08 t/ha
-    Soil moisture over the season: +0.05 vs normal                 +0.03 t/ha
-    Other smaller effects: 45 more                                 +0.46 t/ha
-    Total change from trend                                        +0.60 t/ha
-
-maharashtra--akola  wheat  2022
-  Trend: 1.15 t/ha   Forecast: 1.74 t/ha   80% range: 1.48-2.08 t/ha
-  Actual: 1.75 t/ha
-  Why:
-    Recent yield history: last year 1.68, 5-yr avg 1.46 t/ha       +0.33 t/ha
-    Usual adjustment for this crop                                 +0.13 t/ha
-    Rain at sowing: 0 mm (normally some rain)                      +0.04 t/ha
-    Soil moisture over the season: +0.02 vs normal                 +0.02 t/ha
-    Rain at flowering: 0 mm (normally some rain)                   +0.02 t/ha
-    Other smaller effects: 45 more                                 +0.06 t/ha
-    Total change from trend                                        +0.60 t/ha
+    Recent yield history: 2018 2.19, 5-yr avg 3.07 t/ha            +0.67 t/ha
+    Usual adjustment for this crop                                 +0.34 t/ha
+    Location                                                       +0.06 t/ha
+    Soil                                                           +0.03 t/ha
+    Area sown last year                                            -0.03 t/ha
+    Other smaller effects: 45 more                                 +0.01 t/ha
+    Total change from trend                                        +1.08 t/ha
 ```
