@@ -144,12 +144,61 @@ class LightGBMModel:
         rel = self.model_.predict(self._matrix(rows))
         return (rows["trend_pred"].clip(lower=MIN_TREND) * (1 + rel)).to_numpy()
 
+    def contributions(self, rows: pd.DataFrame) -> pd.DataFrame:
+        """Per-feature contributions (TreeSHAP) in t/ha; see ``krishicast.ml.explain``."""
+        return _contributions(self.model_.booster_, self._matrix(rows), rows, self.features_)
+
     def importance(self, top: int = 20) -> pd.DataFrame:
         booster = self.model_.booster_
         gain = booster.feature_importance(importance_type="gain")
         df = pd.DataFrame({"feature": booster.feature_name(), "gain": gain})
         df["share"] = df["gain"] / df["gain"].sum()
         return df.sort_values("gain", ascending=False).head(top).reset_index(drop=True)
+
+
+def _contributions(booster, X: pd.DataFrame, rows: pd.DataFrame, features: list[str]):
+    """TreeSHAP contributions from LightGBM (``pred_contrib``), converted from the
+    relative-anomaly scale to t/ha. Columns: one per feature plus ``base``; each row
+    sums to (prediction - trend)."""
+    raw = booster.predict(X, pred_contrib=True)
+    trend = rows["trend_pred"].clip(lower=MIN_TREND).to_numpy()[:, None]
+    out = pd.DataFrame(raw * trend, columns=[*features, "base"], index=rows.index)
+    return out
+
+
+@dataclass
+class SavedLightGBM:
+    """A trained model loaded from ``models/`` (what the API will serve)."""
+
+    booster: object
+    features_: list[str]
+    categories_: dict[str, list]
+    meta: dict
+
+    @classmethod
+    def load(cls, models_dir) -> SavedLightGBM:
+        import json
+        from pathlib import Path
+
+        import lightgbm as lgb
+
+        models_dir = Path(models_dir)
+        meta = json.loads((models_dir / "lightgbm.json").read_text())
+        booster = lgb.Booster(model_file=str(models_dir / "lightgbm.txt"))
+        return cls(booster, meta["features"], meta.get("categories", {}), meta)
+
+    def _matrix(self, rows: pd.DataFrame) -> pd.DataFrame:
+        X = rows[self.features_].copy()
+        for c, cats in self.categories_.items():
+            X[c] = pd.Categorical(X[c].where(X[c].isin(cats)), categories=cats)
+        return X
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        rel = self.booster.predict(self._matrix(rows))
+        return (rows["trend_pred"].clip(lower=MIN_TREND) * (1 + rel)).to_numpy()
+
+    def contributions(self, rows: pd.DataFrame) -> pd.DataFrame:
+        return _contributions(self.booster, self._matrix(rows), rows, self.features_)
 
 
 @dataclass

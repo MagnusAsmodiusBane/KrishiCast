@@ -73,6 +73,9 @@ def rolling_predictions(
                         "yield_t_ha": rows["yield_t_ha"].to_numpy(),
                         "trend_pred": rows["trend_pred"].to_numpy(),
                         "area_ha": rows["area_ha"].to_numpy(),
+                        "yield_volatility": rows["yield_volatility"].to_numpy()
+                        if "yield_volatility" in rows
+                        else np.nan,
                         "pred": model.predict(rows),
                     }
                 )

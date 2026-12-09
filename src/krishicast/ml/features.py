@@ -212,6 +212,9 @@ def history_features(yields: pd.DataFrame) -> pd.DataFrame:
     * ``trend_pred``: a linear trend fitted on up to the previous 15 years,
       evaluated at this year (needs at least 5 earlier years)
     * ``area_lag1_log``: log of last year's sown area
+    * ``yield_volatility``: how much the district's yields scatter around that
+      trend (std of residuals / mean yield). Not a model input: it scales the
+      prediction ranges, so volatile districts get wider ones.
     """
     rows = []
     for (did, crop), g in yields.sort_values("year").groupby(["district_id", "crop"]):
@@ -224,12 +227,16 @@ def history_features(yields: pd.DataFrame) -> pd.DataFrame:
             lag1 = values[i - 1] if i > 0 and years[i - 1] == year - 1 else np.nan
             area_lag1 = areas[i - 1] if i > 0 and years[i - 1] == year - 1 else np.nan
             mean5 = pv[-5:].mean() if len(pv) else np.nan
-            trend = np.nan
+            trend = volatility = np.nan
             recent = py >= year - TREND_WINDOW_YEARS
             if recent.sum() >= MIN_TREND_YEARS:
                 slope, intercept = np.polyfit(py[recent], pv[recent], 1)
                 trend = slope * year + intercept
-            rows.append((did, crop, year, lag1, mean5, trend, np.log1p(area_lag1), len(pv)))
+                resid = pv[recent] - (slope * py[recent] + intercept)
+                volatility = resid.std(ddof=2) / max(pv[recent].mean(), 1e-6)
+            rows.append(
+                (did, crop, year, lag1, mean5, trend, np.log1p(area_lag1), len(pv), volatility)
+            )
     return pd.DataFrame(
         rows,
         columns=[
@@ -241,6 +248,7 @@ def history_features(yields: pd.DataFrame) -> pd.DataFrame:
             "trend_pred",
             "area_lag1_log",
             "n_past_years",
+            "yield_volatility",
         ],
     )
 

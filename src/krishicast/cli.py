@@ -144,6 +144,30 @@ def experiment(
     typer.echo(f"Per-crop skill: reports/experiments_round{round_}_*.md")
 
 
+@app.command()
+def intervals(
+    test_years: int = typer.Option(8, help="How many of the latest years to test on"),
+) -> None:
+    """Calibrate 80% prediction ranges and check their coverage year by year."""
+    from krishicast.ml import intervals as mod
+
+    summary = mod.run(n_test_years=test_years)
+    typer.echo(summary.to_string(float_format=lambda v: f"{v:.3f}"))
+    typer.echo("Details: reports/intervals.md; live multipliers: models/intervals.json")
+
+
+@app.command()
+def explain(
+    district: str = typer.Option(None, help="District id, e.g. maharashtra--pune"),
+    crop: str = typer.Option(None, help="Crop, e.g. soybean"),
+    year: int = typer.Option(None, help="Season year (default: latest)"),
+) -> None:
+    """Explain forecasts: one district, or reports for the latest year."""
+    from krishicast.ml import explain as mod
+
+    typer.echo(mod.run(district=district, crop=crop, year=year))
+
+
 @app.command("load-db")
 def load_db() -> None:
     """Upsert every processed table into the database (run `alembic upgrade head` first)."""

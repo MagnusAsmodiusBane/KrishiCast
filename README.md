@@ -131,6 +131,8 @@ krishicast features            # -> data/processed/features.parquet (~1 min)
 krishicast train               # evaluate, write reports/, save models/lightgbm.txt
 krishicast train --spatial     # also test on districts the model never saw
 krishicast experiment          # compare model setups side by side (reports/experiments_*.md)
+krishicast intervals           # calibrated 80% prediction ranges
+krishicast explain             # why each forecast is what it is
 ```
 
 Rainfall comes from IMD's gridded dataset when `krishicast rain` has been run
@@ -186,6 +188,32 @@ has never seen, so it is learning weather effects, not memorising districts.
 The tests include a synthetic world with known weather effects (February heat cuts wheat
 yields; monsoon rain lifts rice) to check that the pipeline finds real signal and that no
 future information reaches a model.
+
+### Prediction ranges and explanations
+
+```bash
+krishicast intervals                                  # 80% ranges + coverage check (~5 min)
+krishicast explain                                    # reports/drivers.md, explanations_sample.md
+krishicast explain --district maharashtra--pune --crop soybean
+```
+
+Every forecast comes with an **80% range** and the **reasons** behind it:
+
+```text
+  Trend: 3.61 t/ha   Forecast: 2.86 t/ha   80% range: 2.78-3.23 t/ha
+  Why:
+    Rain over the season: 29% below normal                     -0.48 t/ha
+    Rain at sowing: 27% below normal                           -0.07 t/ha
+```
+
+- *Ranges* use conformal prediction on the model's own out-of-sample errors. Each error is
+  scaled by how volatile the district's yields have been, so rain-fed districts get wider
+  ranges than steady irrigated ones; lower and upper limits are set separately, so ranges
+  can be lopsided (droughts cut deeper than good years lift). Each test year is calibrated
+  only on the 6 years before it, and `reports/intervals.md` checks that about 80% of actual
+  yields really fall inside.
+- *Explanations* are exact TreeSHAP values from LightGBM (`pred_contrib`), converted to
+  t/ha and grouped into readable drivers. They add up: trend + contributions = forecast.
 
 ## Project layout
 
