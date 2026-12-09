@@ -61,8 +61,7 @@ COMPLETE_SHARE = 0.8  # a year can be an analog if 80 % of districts have its fu
 
 def season_months(spec: CropSpec) -> list[int]:
     """The season's months in growing order (Nov, Dec, ..., Apr for wheat)."""
-    months = {m for ms in spec.stages.values() for m in ms}
-    return sorted(months, key=lambda m: (m - spec.sowing_month) % 12)
+    return spec.season_months
 
 
 def _month_start(spec: CropSpec, year: int, month: int) -> pd.Timestamp:
@@ -510,40 +509,58 @@ def live_base_rows(
     return out.assign(history_lag=lag)
 
 
-def run_live(
+@dataclass
+class LiveContext:
+    """Everything a live nowcast needs, loaded once (publishing loops over crops)."""
+
+    model: object
+    data: dict
+    weather: pd.DataFrame
+    forecast: pd.DataFrame | None
+    table: pd.DataFrame
+    crops: CropConfig
+    models_dir: Path
+
+    @classmethod
+    def load(cls, models_dir: Path | None = None) -> LiveContext:
+        from krishicast.ml.models import SavedLightGBM
+        from krishicast.ml.train import MODELS_DIR
+
+        models_dir = models_dir or MODELS_DIR
+        model = SavedLightGBM.load(models_dir)
+        data, weather, forecast, table, crops = _load(model.meta.get("rain_source"))
+        weather["date"] = pd.to_datetime(weather["date"])
+        return cls(model, data, weather, forecast, table, crops, models_dir)
+
+    def default_as_of(self) -> pd.Timestamp:
+        """Latest day that 90 % of districts have observations for."""
+        last = self.weather.groupby("district_id")["date"].max().sort_values()
+        return last.iloc[int(0.1 * (len(last) - 1))]
+
+
+def live_nowcast(
+    ctx: LiveContext,
     crop: str,
     district: str | None = None,
-    as_of: str | None = None,
+    as_of: str | pd.Timestamp | None = None,
     year: int | None = None,
     method: str = DEFAULT_METHOD,
-    models_dir: Path | None = None,
-    reports_dir: Path | None = None,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(one row per district, the scenario feature rows behind it)."""
     from krishicast.ml.intervals import apply_intervals
-    from krishicast.ml.models import SavedLightGBM
-    from krishicast.ml.train import MODELS_DIR, REPORTS_DIR
 
-    models_dir = models_dir or MODELS_DIR
-    reports_dir = reports_dir or REPORTS_DIR
-    model = SavedLightGBM.load(models_dir)
-    data, weather, forecast, table, crops = _load(model.meta.get("rain_source"))
-    if crop not in crops.crops:
-        raise ValueError(f"Unknown crop {crop!r}; choose from {sorted(crops.crops)}")
-    spec = crops.crops[crop]
-    one = CropConfig({crop: spec}, crops.bale_tonnes)
-
-    weather["date"] = pd.to_datetime(weather["date"])
-    if as_of is None:
-        # Latest day that most districts have observations for.
-        last = weather.groupby("district_id")["date"].max().sort_values()
-        as_of_ts = last.iloc[int(0.1 * (len(last) - 1))]
-    else:
-        as_of_ts = pd.Timestamp(as_of)
+    if crop not in ctx.crops.crops:
+        raise ValueError(f"Unknown crop {crop!r}; choose from {sorted(ctx.crops.crops)}")
+    if method not in METHODS:
+        raise ValueError(f"method must be one of {METHODS}")
+    spec = ctx.crops.crops[crop]
+    as_of_ts = ctx.default_as_of() if as_of is None else pd.Timestamp(as_of)
     year = year or int(season_year(pd.Series([as_of_ts]), spec).iloc[0])
 
-    lag = int(model.meta.get("history_lag", 1))
-    base = live_base_rows(table, data["yields"], crop, year, lag=lag)
-    latest = int(data["yields"].loc[data["yields"]["crop"] == crop, "year"].max())
+    lag = int(ctx.model.meta.get("history_lag", 1))
+    yields = ctx.data["yields"]
+    base = live_base_rows(ctx.table, yields, crop, year, lag=lag)
+    latest = int(yields.loc[yields["crop"] == crop, "year"].max())
     if latest < year - lag:
         log.warning(
             "Latest %s yields are from %d but the model expects yields up to %d "
@@ -558,17 +575,19 @@ def run_live(
         base = base[base["district_id"] == district]
         if base.empty:
             raise ValueError(f"No history for {district} / {crop}; check the id and crop.")
-    nc = Nowcaster(weather, data["climate"], one, forecast=forecast)
-    if method not in METHODS:
-        raise ValueError(f"method must be one of {METHODS}")
-    rows, analogs, state = nc.scenario_rows(base, crop, year, as_of_ts, method=method)
-    summary = summarise_scenarios(rows, model.predict(rows))
-    res = base[["district_id", "state", "crop", "year", "trend_pred", "yield_volatility"]].merge(
-        summary, on="district_id"
+    nc = Nowcaster(
+        ctx.weather,
+        ctx.data["climate"],
+        CropConfig({crop: spec}, ctx.crops.bale_tonnes),
+        forecast=ctx.forecast,
     )
+    rows, analogs, state = nc.scenario_rows(base, crop, year, as_of_ts, method=method)
+    summary = summarise_scenarios(rows, ctx.model.predict(rows))
+    cols = ["district_id", "state", "crop", "year", "trend_pred", "yield_volatility", "yield_lag1"]
+    res = base[cols].merge(summary, on="district_id")
 
     frac = season_fraction(spec, year, as_of_ts)
-    qpath = models_dir / "nowcast.json"
+    qpath = ctx.models_dir / "nowcast.json"
     if qpath.exists():
         saved = json.loads(qpath.read_text())["quantiles"]
         # Older files held one method's multipliers directly; newer ones, one per method.
@@ -588,6 +607,23 @@ def run_live(
     res["latest_yield_year"] = latest
     res["history_lag"] = lag
     res["change_vs_trend_pct"] = (res["nowcast"] / res["trend_pred"] - 1) * 100
+    return res.sort_values("change_vs_trend_pct").reset_index(drop=True), rows
+
+
+def run_live(
+    crop: str,
+    district: str | None = None,
+    as_of: str | None = None,
+    year: int | None = None,
+    method: str = DEFAULT_METHOD,
+    models_dir: Path | None = None,
+    reports_dir: Path | None = None,
+) -> pd.DataFrame:
+    from krishicast.ml.train import REPORTS_DIR
+
+    reports_dir = reports_dir or REPORTS_DIR
+    ctx = LiveContext.load(models_dir)
+    res, _ = live_nowcast(ctx, crop, district=district, as_of=as_of, year=year, method=method)
     reports_dir.mkdir(parents=True, exist_ok=True)
-    res.to_csv(reports_dir / f"nowcast_{crop}_{year}.csv", index=False)
-    return res.sort_values("change_vs_trend_pct").reset_index(drop=True)
+    res.to_csv(reports_dir / f"nowcast_{crop}_{int(res['year'].iloc[0])}.csv", index=False)
+    return res

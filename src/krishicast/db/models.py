@@ -1,14 +1,29 @@
-"""SQLAlchemy models for the phase-1 tables.
+"""SQLAlchemy models.
 
-Forecast and model-run tables arrive in later migrations, together with the code
-that writes them.
+* Phase-1 data tables: districts, yields, weather, soil, climate indices.
+* Phase-3 serving tables, written by ``krishicast publish`` and read by the API:
+  ``forecast_run`` (one per crop per publish), ``forecast`` (one row per district),
+  ``forecast_driver`` (the reasons behind each forecast) and ``report`` (JSON blobs:
+  accuracy tables, the district map). The API never runs the model itself.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import JSON, REAL, Date, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    REAL,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -115,3 +130,67 @@ class ClimateIndex(Base):
     year: Mapped[int] = mapped_column(Integer, primary_key=True)
     month: Mapped[int] = mapped_column(Integer, primary_key=True)
     value: Mapped[float] = mapped_column(Float)
+
+
+class ForecastRun(Base):
+    """One published forecast for one crop and season (all districts)."""
+
+    __tablename__ = "forecast_run"
+    __table_args__ = (Index("ix_forecast_run_crop_latest", "crop", "is_latest"),)
+
+    run_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    crop: Mapped[str] = mapped_column(String(20))
+    season_year: Mapped[int] = mapped_column(Integer)
+    as_of: Mapped[dt.date] = mapped_column(Date)
+    season_observed: Mapped[float] = mapped_column(Float)
+    method: Mapped[str] = mapped_column(String(10))
+    analog_years: Mapped[list] = mapped_column(JSONType)
+    nino_state: Mapped[float | None] = mapped_column(Float, nullable=True)
+    history_lag: Mapped[int] = mapped_column(Integer)
+    latest_yield_year: Mapped[int] = mapped_column(Integer)
+    coverage: Mapped[float] = mapped_column(Float)
+    model_version: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    is_latest: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Forecast(Base):
+    __tablename__ = "forecast"
+
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("forecast_run.run_id", ondelete="CASCADE"), primary_key=True
+    )
+    district_id: Mapped[str] = mapped_column(ForeignKey("district.district_id"), primary_key=True)
+    trend_t_ha: Mapped[float] = mapped_column(Float)
+    nowcast_t_ha: Mapped[float] = mapped_column(Float)
+    lower_t_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+    upper_t_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+    scenario_p10_t_ha: Mapped[float] = mapped_column(Float)
+    scenario_p90_t_ha: Mapped[float] = mapped_column(Float)
+    change_vs_trend_pct: Mapped[float] = mapped_column(Float)
+    latest_yield_t_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class ForecastDriver(Base):
+    """The reasons behind one forecast, in t/ha; they add up to nowcast - trend."""
+
+    __tablename__ = "forecast_driver"
+
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("forecast_run.run_id", ondelete="CASCADE"), primary_key=True
+    )
+    district_id: Mapped[str] = mapped_column(ForeignKey("district.district_id"), primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer, primary_key=True)
+    driver: Mapped[str] = mapped_column(String(80))
+    detail: Mapped[str] = mapped_column(String(160))
+    impact_t_ha: Mapped[float] = mapped_column(Float)
+
+
+class Report(Base):
+    """Named JSON documents the website shows as-is (accuracy tables, the map)."""
+
+    __tablename__ = "report"
+
+    name: Mapped[str] = mapped_column(String(60), primary_key=True)
+    payload: Mapped[dict | list] = mapped_column(JSONType)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))

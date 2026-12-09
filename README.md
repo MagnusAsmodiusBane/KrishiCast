@@ -282,6 +282,44 @@ but never live, and live forecasts came out shifted (86% of districts below tren
 scores describe the situation the live forecast is actually in. After the fix, the
 2026 wheat nowcast is centred on the trend (median −2.1%, 61% of districts below).
 
+## Phase 3: the API
+
+```bash
+pip install -e ".[dev,api]"
+alembic upgrade head            # adds the forecast tables (migration 0003)
+krishicast publish              # nowcast every crop, write forecasts + reasons to the database
+krishicast serve                # http://127.0.0.1:8000/docs
+```
+
+**Design: batch scoring, then serving.** `publish` does the heavy work (weather scenarios,
+LightGBM, TreeSHAP) and writes the results to four tables: `forecast_run`, `forecast`,
+`forecast_driver` and `report`. The API only reads them. Responses come back in
+milliseconds, the server never loads the model, pandas or the 8.6M weather rows (about
+80 MB of memory), and the database it needs is small enough for a free cloud tier.
+Each publish adds a run; earlier runs keep their forecasts, so the site can show how a
+forecast moved through the season.
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /health` | API and database status |
+| `GET /api/v1/meta` | Crops published, latest weather date, El Niño state |
+| `GET /api/v1/crops` | Each crop's season months and latest run |
+| `GET /api/v1/forecasts/{crop}` | Every district's forecast and 80% range (map and table) |
+| `GET /api/v1/forecasts/{crop}/{district_id}` | One forecast: range, reasons, how it moved this season, recent yields |
+| `GET /api/v1/districts` | Districts, filterable by `state`, `q` (name search) and `crop` |
+| `GET /api/v1/districts/geojson` | Simplified district boundaries for the map |
+| `GET /api/v1/districts/{district_id}` | District facts and the crops it reports |
+| `GET /api/v1/districts/{district_id}/yields?crop=` | Official yield history |
+| `GET /api/v1/accuracy` | Backtest scores, range coverage, model facts |
+
+Reasons are grouped by weather type across the season ("Rain: mostly at flowering,
+204 mm vs normal 109 mm (+87%)") and always add up to forecast − trend. The API is
+read-only (GET only), sends cache headers and gzip, and allows browser calls from the
+origins in `KRISHICAST_API_CORS_ORIGINS` (the React dev server by default).
+
+With Docker: `docker compose up -d --build api` starts the API next to the database; run
+`krishicast publish` on the host to fill it.
+
 ## Project layout
 
 ```text
@@ -291,7 +329,10 @@ src/krishicast/
   cli.py                `krishicast` command
   data/                 one module per source + names, crosswalk, validation
   db/                   SQLAlchemy models, engine, bulk upsert loader
-  ml/                   features, baselines, LightGBM, evaluation, training
+  ml/                   features, baselines, LightGBM, evaluation, training,
+                        prediction ranges, explanations, in-season nowcast
+  publish.py            writes forecasts to the database for the API
+  api/                  FastAPI app, response schemas, endpoints
 alembic/                database migrations
 tests/                  unit and end-to-end tests on small fixture files
 data/                   raw / interim / processed (git-ignored)
@@ -321,8 +362,10 @@ the full test suite, including the PostgreSQL COPY fast path.
 ## Roadmap
 
 1. **Data foundation** (done)
-2. **ML core** ← in progress: growth-stage features, baselines, LightGBM + PyTorch, rolling-year and
-   unseen-district evaluation, conformal intervals, SHAP, El Niño-aware scenarios
-3. Backend: FastAPI, precomputed forecasts, what-if scenarios, daily refresh job
+2. **ML core** (done): growth-stage features, baselines, LightGBM, rolling-year and
+   unseen-district evaluation, conformal ranges, TreeSHAP explanations, in-season nowcast
+   with El Niño analogs tested, realistic publication lag (a PyTorch sequence model was
+   deferred: LightGBM on ~15 years of seasons leaves little for it to add)
+3. **Backend** ← in progress: FastAPI over precomputed forecasts (publish job, read-only API)
 4. Frontend: React + TypeScript map dashboard
-5. Ship: CI/CD, deployment, model and data cards
+5. Ship: CI/CD, cloud deployment, scheduled publish job, model and data cards

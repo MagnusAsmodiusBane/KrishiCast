@@ -16,6 +16,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # The API (http://localhost:8000/docs). Forecasts come from `krishicast publish`,
+  # run on the host against this database.
+  api:
+    build: .
+    container_name: krishicast-api
+    environment:
+      KRISHICAST_DATABASE_URL: postgresql+psycopg://krishicast:krishicast@db:5432/krishicast
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
   # Browser UI for the database at http://localhost:8080 (system: PostgreSQL, server: db).
   adminer:
     image: adminer:latest

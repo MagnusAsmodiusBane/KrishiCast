@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="KRISHICAST_", env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://krishicast:krishicast@localhost:5432/krishicast"
+    # Browser origins allowed to call the API (the React dev server by default).
+    # In .env: KRISHICAST_API_CORS_ORIGINS='["https://krishicast.example.com"]'
+    api_cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     data_dir: Path = PROJECT_ROOT / "data"
     history_start_year: int = 1997
     power_workers: int = 4
@@ -64,6 +67,12 @@ class CropSpec:
     def sowing_month(self) -> int:
         """First month of the season; earlier calendar months belong to the next year."""
         return self.stages["sowing"][0]
+
+    @property
+    def season_months(self) -> list[int]:
+        """The season's months in growing order (Nov, Dec, ..., Apr for wheat)."""
+        months = {m for ms in self.stages.values() for m in ms}
+        return sorted(months, key=lambda m: (m - self.sowing_month) % 12)
 
 
 @dataclass(frozen=True)

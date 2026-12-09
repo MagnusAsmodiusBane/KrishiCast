@@ -17,6 +17,8 @@ data/processed/*
 
 # Model outputs: keep the small reports, not the large prediction files
 reports/*.parquet
+# Live nowcast snapshots change on every run; the database holds the published ones
+reports/nowcast_*_*.csv
 # Trained models are rebuilt with `krishicast train` (and baked into the Docker image later)
 models/
 

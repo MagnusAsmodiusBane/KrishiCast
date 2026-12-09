@@ -216,6 +216,32 @@ def nowcast_backtest(
     typer.echo("Details: reports/nowcast.md")
 
 
+@app.command()
+def publish(
+    crops: str = typer.Option(None, help="Comma-separated crops (default: all)"),
+    as_of: str = typer.Option(None, help="Date (default: latest weather)"),
+    analogs: str = typer.Option("all", help="Fill the rest of the season from: all | enso"),
+) -> None:
+    """Nowcast every crop and write forecasts + explanations to the database (for the API)."""
+    from krishicast import publish as mod
+
+    names = [c.strip() for c in crops.split(",")] if crops else None
+    done = mod.run(crops=names, as_of=as_of, method=analogs)
+    typer.echo(done.to_string(index=False))
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Address to listen on"),
+    port: int = typer.Option(8000, help="Port"),
+    reload: bool = typer.Option(False, help="Restart on code changes (development)"),
+) -> None:
+    """Run the API (docs at http://127.0.0.1:8000/docs)."""
+    import uvicorn
+
+    uvicorn.run("krishicast.api.app:app", host=host, port=port, reload=reload)
+
+
 @app.command("load-db")
 def load_db() -> None:
     """Upsert every processed table into the database (run `alembic upgrade head` first)."""

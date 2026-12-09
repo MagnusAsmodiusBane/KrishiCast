@@ -188,3 +188,35 @@ def test_history_detail_names_the_latest_published_year():
     row = pd.Series({"year": 2026, "history_lag": 4, "yield_lag1": 2.5, "yield_mean5": 2.4})
     assert explain._history_detail(row) == "2022 2.50, 5-yr avg 2.40 t/ha"
     assert explain._history_detail(row.drop("history_lag")).startswith("last year 2.50")
+
+
+def test_grouped_drivers_merge_stages_and_still_add_up():
+    contrib = pd.Series(
+        {
+            "base": 0.1,
+            "crop": 0.02,
+            "sowing_precip_mm_pct": 0.05,
+            "flowering_precip_mm_pct": -0.30,
+            "season_precip_mm_pct": 0.04,
+            "grain_fill_hot_days_anom": -0.10,
+            "flowering_hot_days_anom": -0.02,
+            "yield_lag1": 0.2,
+            "clay_pct": 0.01,
+        }
+    )
+    row = pd.Series(
+        {
+            "flowering_precip_mm": 50.0,
+            "flowering_precip_mm_pct": -50.0,
+            "grain_fill_hot_days_anom": 4.0,
+            "yield_lag1": 2.0,
+            "yield_mean5": 1.9,
+            "year": 2020,
+        }
+    )
+    table = explain.grouped_drivers(contrib, row, top=4).set_index("driver")
+    assert table["impact_t_ha"].sum() == pytest.approx(contrib.sum())
+    assert table.loc["Rain", "impact_t_ha"] == pytest.approx(-0.21)
+    assert table.loc["Rain", "detail"] == "mostly at flowering: 50 mm vs normal 100 mm (-50%)"
+    assert table.loc["Heat stress", "detail"].startswith("mostly during grain fill: 4 more")
+    assert explain.OTHER in table.index

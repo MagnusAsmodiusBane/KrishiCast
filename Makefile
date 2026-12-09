@@ -1,13 +1,24 @@
-.PHONY: install db migrate districts yields weather forecast climate soil load data test lint fmt
+.PHONY: install db api migrate publish serve districts yields weather forecast climate soil load data test lint fmt
 
 install:
-	pip install -e ".[dev]"
+	pip install -e ".[dev,api]"
 
 db:
 	docker compose up -d db
 
 migrate:
 	alembic upgrade head
+
+# Phase 3: write this season's forecasts to the database, then serve them.
+publish:
+	krishicast publish
+
+serve:
+	krishicast serve --reload
+
+# API + database in Docker (http://localhost:8000/docs)
+api:
+	docker compose up -d --build api
 
 districts:
 	krishicast districts

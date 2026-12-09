@@ -152,6 +152,72 @@ def drivers(contributions: pd.Series, row: pd.Series, top: int = 5) -> pd.DataFr
     return head.reset_index(drop=True)
 
 
+# Weather variable (stage feature without the stage) -> group shown on the website.
+WEATHER_GROUPS = {
+    "precip_mm": "Rain",
+    "tmax_mean": "Daytime temperature",
+    "tmin_mean": "Night temperature",
+    "gdd": "Growing heat",
+    "hot_days": "Heat stress",
+    "dry_spell_max": "Dry spells",
+    "radiation_mean": "Sunshine",
+    "rh_mean": "Humidity",
+    "soil_wetness_mean": "Soil moisture",
+}
+
+
+def _weather_group(feature: str) -> tuple[str, str] | None:
+    """(group, stage) for a stage-weather feature, else None."""
+    for stage in STAGE_NAMES:
+        if feature.startswith(f"{stage}_"):
+            var = feature[len(stage) + 1 :].removesuffix("_pct").removesuffix("_anom")
+            if var in WEATHER_GROUPS:
+                return WEATHER_GROUPS[var], stage
+    return None
+
+
+def grouped_drivers(contributions: pd.Series, row: pd.Series, top: int = 6) -> pd.DataFrame:
+    """Like :func:`drivers`, but each weather variable is one line across all stages
+    ("Rain: mostly at flowering, 204 mm vs normal 109 mm (+87%)"), so ~50 inputs
+    become ~10 readable lines. Impacts still add up to forecast - trend."""
+    records: dict[str, dict] = {}
+    best: dict[str, tuple[float, str]] = {}  # weather group -> (largest |impact|, feature)
+    for feature, impact in contributions.items():
+        wg = _weather_group(feature)
+        if feature in ("base", "crop"):
+            name, detail = USUAL, ""
+        elif wg:
+            name, detail = wg[0], ""
+            if abs(impact) > best.get(name, (-1.0, ""))[0]:
+                best[name] = (abs(impact), feature)
+        else:
+            name, detail = describe(feature, row.get(feature))
+            if name == "Recent yield history":
+                detail = _history_detail(row)
+        rec = records.setdefault(name, {"driver": name, "detail": detail, "impact_t_ha": 0.0})
+        rec["impact_t_ha"] += float(impact)
+        if detail and not rec["detail"]:
+            rec["detail"] = detail
+    for name, (_, feature) in best.items():
+        stage = _weather_group(feature)[1]
+        _, detail = describe(feature, row.get(feature))
+        if feature.endswith("precip_mm_pct"):
+            detail = _rain_detail(feature, row) or detail
+        where = "over the whole season" if stage == "season" else f"mostly {STAGE_NAMES[stage]}"
+        records[name]["detail"] = f"{where}: {detail}" if detail else where
+    table = pd.DataFrame(records.values())
+    table = table.reindex(table["impact_t_ha"].abs().sort_values(ascending=False).index)
+    head, rest = table.head(top), table.iloc[top:]
+    if len(rest):
+        other = {
+            "driver": OTHER,
+            "detail": f"{len(rest)} more",
+            "impact_t_ha": rest["impact_t_ha"].sum(),
+        }
+        head = pd.concat([head, pd.DataFrame([other])])
+    return head.reset_index(drop=True)
+
+
 def summary(contributions: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
     """Average absolute effect of each driver across many forecasts (global view)."""
     names = {c: describe(c, None)[0] for c in contributions.columns if c not in ("base", "crop")}
