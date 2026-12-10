@@ -169,6 +169,9 @@ class Forecast(Base):
     scenario_p90_t_ha: Mapped[float] = mapped_column(Float)
     change_vs_trend_pct: Mapped[float] = mapped_column(Float)
     latest_yield_t_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Area sown in the latest published year: lets the site rank only real growing
+    # districts (a few hundred hectares give erratic yields and huge % changes).
+    area_ha: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class ForecastDriver(Base):

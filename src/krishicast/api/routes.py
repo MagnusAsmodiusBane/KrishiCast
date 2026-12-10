@@ -197,6 +197,7 @@ def forecasts(
                 lower_t_ha=f.lower_t_ha,
                 upper_t_ha=f.upper_t_ha,
                 change_vs_trend_pct=f.change_vs_trend_pct,
+                area_ha=f.area_ha,
             )
             for f, name, state in rows
         ],
@@ -250,6 +251,7 @@ def forecast_detail(
         scenario_p90_t_ha=f.scenario_p90_t_ha,
         change_vs_trend_pct=f.change_vs_trend_pct,
         latest_yield_t_ha=f.latest_yield_t_ha,
+        area_ha=f.area_ha,
         drivers=drivers,
         season_runs=[
             s.RunPoint(

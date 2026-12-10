@@ -1,0 +1,1200 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KrishiCast API",
+    "description": "District-level crop yield forecasts for India, updated through the season, with calibrated 80% ranges and the reasons behind each forecast.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/meta": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Meta",
+        "operationId": "meta_api_v1_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/crops": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Crops",
+        "operationId": "crops_api_v1_crops_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CropOut"
+                  },
+                  "type": "array",
+                  "title": "Response Crops Api V1 Crops Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accuracy": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Accuracy",
+        "description": "How good the forecasts are: backtest scores, range coverage, model facts.",
+        "operationId": "accuracy_api_v1_accuracy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accuracy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/districts": {
+      "get": {
+        "tags": [
+          "districts"
+        ],
+        "summary": "Districts",
+        "operationId": "districts_api_v1_districts_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by state name (case-insensitive)",
+              "title": "State"
+            },
+            "description": "Filter by state name (case-insensitive)"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search district names",
+              "title": "Q"
+            },
+            "description": "Search district names"
+          },
+          {
+            "name": "crop",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only districts with yields of this crop",
+              "title": "Crop"
+            },
+            "description": "Only districts with yields of this crop"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DistrictOut"
+                  },
+                  "title": "Response Districts Api V1 Districts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/districts/geojson": {
+      "get": {
+        "tags": [
+          "districts"
+        ],
+        "summary": "Districts Geojson",
+        "description": "District boundaries (simplified) as GeoJSON, for the map. Join forecasts by id.",
+        "operationId": "districts_geojson_api_v1_districts_geojson_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Districts Geojson Api V1 Districts Geojson Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/districts/{district_id}": {
+      "get": {
+        "tags": [
+          "districts"
+        ],
+        "summary": "District",
+        "operationId": "district_api_v1_districts__district_id__get",
+        "parameters": [
+          {
+            "name": "district_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "District Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistrictDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/districts/{district_id}/yields": {
+      "get": {
+        "tags": [
+          "districts"
+        ],
+        "summary": "District Yields",
+        "description": "Official yield history (DES), oldest first.",
+        "operationId": "district_yields_api_v1_districts__district_id__yields_get",
+        "parameters": [
+          {
+            "name": "district_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "District Id"
+            }
+          },
+          {
+            "name": "crop",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "wheat"
+              ],
+              "title": "Crop"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YieldPoint"
+                  },
+                  "title": "Response District Yields Api V1 Districts  District Id  Yields Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts/{crop}": {
+      "get": {
+        "tags": [
+          "forecasts"
+        ],
+        "summary": "Forecasts",
+        "description": "Every district's forecast for a crop: the data behind the map and the table.",
+        "operationId": "forecasts_api_v1_forecasts__crop__get",
+        "parameters": [
+          {
+            "name": "crop",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Crop"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A specific run (default: latest)",
+              "title": "Run Id"
+            },
+            "description": "A specific run (default: latest)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastMap"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts/{crop}/{district_id}": {
+      "get": {
+        "tags": [
+          "forecasts"
+        ],
+        "summary": "Forecast Detail",
+        "description": "One district's forecast with its range, reasons, and how it moved this season.",
+        "operationId": "forecast_detail_api_v1_forecasts__crop___district_id__get",
+        "parameters": [
+          {
+            "name": "crop",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Crop"
+            }
+          },
+          {
+            "name": "district_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "District Id"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A specific run (default: latest)",
+              "title": "Run Id"
+            },
+            "description": "A specific run (default: latest)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Accuracy": {
+        "properties": {
+          "model_info": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Info"
+          },
+          "model_metrics": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Metrics"
+          },
+          "nowcast_skill": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nowcast Skill"
+          },
+          "interval_coverage": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Coverage"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "title": "Accuracy"
+      },
+      "CropHistory": {
+        "properties": {
+          "crop": {
+            "type": "string",
+            "title": "Crop"
+          },
+          "first_year": {
+            "type": "integer",
+            "title": "First Year"
+          },
+          "last_year": {
+            "type": "integer",
+            "title": "Last Year"
+          },
+          "n_years": {
+            "type": "integer",
+            "title": "N Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crop",
+          "first_year",
+          "last_year",
+          "n_years"
+        ],
+        "title": "CropHistory"
+      },
+      "CropOut": {
+        "properties": {
+          "crop": {
+            "type": "string",
+            "title": "Crop"
+          },
+          "season_months": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Season Months"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "crop",
+          "season_months",
+          "latest_run"
+        ],
+        "title": "CropOut"
+      },
+      "DistrictDetail": {
+        "properties": {
+          "district_id": {
+            "type": "string",
+            "title": "District Id",
+            "examples": [
+              "maharashtra--pune"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "area_km2": {
+            "type": "number",
+            "title": "Area Km2"
+          },
+          "crops": {
+            "items": {
+              "$ref": "#/components/schemas/CropHistory"
+            },
+            "type": "array",
+            "title": "Crops"
+          }
+        },
+        "type": "object",
+        "required": [
+          "district_id",
+          "name",
+          "state",
+          "lat",
+          "lon",
+          "area_km2",
+          "crops"
+        ],
+        "title": "DistrictDetail"
+      },
+      "DistrictOut": {
+        "properties": {
+          "district_id": {
+            "type": "string",
+            "title": "District Id",
+            "examples": [
+              "maharashtra--pune"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "district_id",
+          "name",
+          "state",
+          "lat",
+          "lon"
+        ],
+        "title": "DistrictOut"
+      },
+      "Driver": {
+        "properties": {
+          "driver": {
+            "type": "string",
+            "title": "Driver"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "impact_t_ha": {
+            "type": "number",
+            "title": "Impact T Ha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "driver",
+          "detail",
+          "impact_t_ha"
+        ],
+        "title": "Driver"
+      },
+      "ForecastDetail": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunOut"
+          },
+          "district": {
+            "$ref": "#/components/schemas/DistrictOut"
+          },
+          "trend_t_ha": {
+            "type": "number",
+            "title": "Trend T Ha"
+          },
+          "nowcast_t_ha": {
+            "type": "number",
+            "title": "Nowcast T Ha"
+          },
+          "lower_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower T Ha"
+          },
+          "upper_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper T Ha"
+          },
+          "scenario_p10_t_ha": {
+            "type": "number",
+            "title": "Scenario P10 T Ha"
+          },
+          "scenario_p90_t_ha": {
+            "type": "number",
+            "title": "Scenario P90 T Ha"
+          },
+          "change_vs_trend_pct": {
+            "type": "number",
+            "title": "Change Vs Trend Pct"
+          },
+          "latest_yield_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Yield T Ha"
+          },
+          "area_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Ha",
+            "description": "Area sown in the latest published year"
+          },
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/Driver"
+            },
+            "type": "array",
+            "title": "Drivers",
+            "description": "Add up to nowcast - trend"
+          },
+          "season_runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunPoint"
+            },
+            "type": "array",
+            "title": "Season Runs"
+          },
+          "recent_yields": {
+            "items": {
+              "$ref": "#/components/schemas/YieldPoint"
+            },
+            "type": "array",
+            "title": "Recent Yields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "district",
+          "trend_t_ha",
+          "nowcast_t_ha",
+          "lower_t_ha",
+          "upper_t_ha",
+          "scenario_p10_t_ha",
+          "scenario_p90_t_ha",
+          "change_vs_trend_pct",
+          "latest_yield_t_ha",
+          "area_ha",
+          "drivers",
+          "season_runs",
+          "recent_yields"
+        ],
+        "title": "ForecastDetail"
+      },
+      "ForecastMap": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunOut"
+          },
+          "forecasts": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRow"
+            },
+            "type": "array",
+            "title": "Forecasts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "forecasts"
+        ],
+        "title": "ForecastMap"
+      },
+      "ForecastRow": {
+        "properties": {
+          "district_id": {
+            "type": "string",
+            "title": "District Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "trend_t_ha": {
+            "type": "number",
+            "title": "Trend T Ha"
+          },
+          "nowcast_t_ha": {
+            "type": "number",
+            "title": "Nowcast T Ha"
+          },
+          "lower_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower T Ha"
+          },
+          "upper_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper T Ha"
+          },
+          "change_vs_trend_pct": {
+            "type": "number",
+            "title": "Change Vs Trend Pct"
+          },
+          "area_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Ha",
+            "description": "Area sown in the latest published year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "district_id",
+          "name",
+          "state",
+          "trend_t_ha",
+          "nowcast_t_ha",
+          "lower_t_ha",
+          "upper_t_ha",
+          "change_vs_trend_pct",
+          "area_ha"
+        ],
+        "title": "ForecastRow"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Meta": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "crops_published": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Crops Published"
+          },
+          "latest_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest As Of"
+          },
+          "nino_state": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nino State"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_version",
+          "crops_published",
+          "latest_as_of",
+          "nino_state",
+          "model_version"
+        ],
+        "title": "Meta"
+      },
+      "RunOut": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "crop": {
+            "type": "string",
+            "title": "Crop"
+          },
+          "season_year": {
+            "type": "integer",
+            "title": "Season Year"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "season_observed": {
+            "type": "number",
+            "title": "Season Observed",
+            "description": "Share of the season with observed weather, 0-1"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "description": "Where the rest of the season's weather comes from"
+          },
+          "analog_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Analog Years"
+          },
+          "nino_state": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nino State",
+            "description": "Ni\u00f1o 3.4 anomaly, last 3 published months"
+          },
+          "history_lag": {
+            "type": "integer",
+            "title": "History Lag",
+            "description": "Official yields trail the season by this many years"
+          },
+          "latest_yield_year": {
+            "type": "integer",
+            "title": "Latest Yield Year"
+          },
+          "coverage": {
+            "type": "number",
+            "title": "Coverage",
+            "description": "Target coverage of the ranges (0.8 = 80%)"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "crop",
+          "season_year",
+          "as_of",
+          "season_observed",
+          "method",
+          "analog_years",
+          "nino_state",
+          "history_lag",
+          "latest_yield_year",
+          "coverage",
+          "model_version",
+          "created_at"
+        ],
+        "title": "RunOut"
+      },
+      "RunPoint": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "season_observed": {
+            "type": "number",
+            "title": "Season Observed"
+          },
+          "nowcast_t_ha": {
+            "type": "number",
+            "title": "Nowcast T Ha"
+          },
+          "lower_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower T Ha"
+          },
+          "upper_t_ha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper T Ha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "as_of",
+          "season_observed",
+          "nowcast_t_ha",
+          "lower_t_ha",
+          "upper_t_ha"
+        ],
+        "title": "RunPoint",
+        "description": "One published forecast of the same season: how the forecast moved."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "YieldPoint": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "yield_t_ha": {
+            "type": "number",
+            "title": "Yield T Ha"
+          },
+          "area_ha": {
+            "type": "number",
+            "title": "Area Ha"
+          },
+          "production_t": {
+            "type": "number",
+            "title": "Production T"
+          },
+          "quality_flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Flag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "yield_t_ha",
+          "area_ha",
+          "production_t"
+        ],
+        "title": "YieldPoint"
+      }
+    }
+  }
+}

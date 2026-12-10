@@ -583,7 +583,16 @@ def live_nowcast(
     )
     rows, analogs, state = nc.scenario_rows(base, crop, year, as_of_ts, method=method)
     summary = summarise_scenarios(rows, ctx.model.predict(rows))
-    cols = ["district_id", "state", "crop", "year", "trend_pred", "yield_volatility", "yield_lag1"]
+    cols = [
+        "district_id",
+        "state",
+        "crop",
+        "year",
+        "trend_pred",
+        "yield_volatility",
+        "yield_lag1",
+        "area_lag1_log",
+    ]
     res = base[cols].merge(summary, on="district_id")
 
     frac = season_fraction(spec, year, as_of_ts)

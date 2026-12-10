@@ -320,6 +320,32 @@ origins in `KRISHICAST_API_CORS_ORIGINS` (the React dev server by default).
 With Docker: `docker compose up -d --build api` starts the API next to the database; run
 `krishicast publish` on the host to fill it.
 
+## Phase 4: the website
+
+```bash
+conda install -c conda-forge nodejs=22   # once, inside the krishicast environment
+cd frontend
+npm install
+npm run dev                               # http://localhost:5173 (needs `krishicast serve`)
+```
+
+Three pages, all reading the API:
+
+- **Map:** every district coloured by forecast vs its trend, the season strip (months
+  observed so far vs filled from past seasons), biggest drops and gains, district search.
+- **District:** the forecast with its 80% range, trend and latest published yield; a
+  waterfall of the reasons from trend to forecast; yield history with the unpublished
+  years hatched; how the forecast moved through the season.
+- **Accuracy:** backtest error vs the trend, skill through the season, range coverage,
+  and what didn't work.
+
+Built with Vite, React 19, TypeScript, React Router, TanStack Query and d3 (SVG map and
+charts, no map tiles or API keys). API types are generated from the backend's OpenAPI
+schema (`make api-types`); CI fails if the API changes without regenerating them.
+`npm test` runs Vitest unit and page tests. For a production build, set
+`VITE_API_BASE_URL` to the API's address and add the site's origin to
+`KRISHICAST_API_CORS_ORIGINS`.
+
 ## Project layout
 
 ```text
@@ -333,6 +359,7 @@ src/krishicast/
                         prediction ranges, explanations, in-season nowcast
   publish.py            writes forecasts to the database for the API
   api/                  FastAPI app, response schemas, endpoints
+frontend/               React + TypeScript website (map, district pages, accuracy)
 alembic/                database migrations
 tests/                  unit and end-to-end tests on small fixture files
 data/                   raw / interim / processed (git-ignored)
@@ -366,6 +393,6 @@ the full test suite, including the PostgreSQL COPY fast path.
    unseen-district evaluation, conformal ranges, TreeSHAP explanations, in-season nowcast
    with El Niño analogs tested, realistic publication lag (a PyTorch sequence model was
    deferred: LightGBM on ~15 years of seasons leaves little for it to add)
-3. **Backend** ← in progress: FastAPI over precomputed forecasts (publish job, read-only API)
-4. Frontend: React + TypeScript map dashboard
+3. **Backend** (done): FastAPI over precomputed forecasts (publish job, read-only API)
+4. **Frontend** ← in progress: React + TypeScript map, district pages, accuracy page
 5. Ship: CI/CD, cloud deployment, scheduled publish job, model and data cards

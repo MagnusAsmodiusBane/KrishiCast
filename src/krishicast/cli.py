@@ -14,6 +14,7 @@ Typical first run::
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import typer
 
@@ -226,8 +227,30 @@ def publish(
     from krishicast import publish as mod
 
     names = [c.strip() for c in crops.split(",")] if crops else None
-    done = mod.run(crops=names, as_of=as_of, method=analogs)
+    try:
+        done = mod.run(crops=names, as_of=as_of, method=analogs)
+    except mod.DatabaseUnavailableError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
     typer.echo(done.to_string(index=False))
+
+
+@app.command()
+def openapi(
+    out: str = typer.Option("frontend/openapi.json", help="Where to write the schema"),
+) -> None:
+    """Write the API's OpenAPI schema (the frontend generates its types from it)."""
+    import json
+
+    from sqlalchemy import create_engine
+
+    from krishicast.api.app import create_app
+
+    schema = create_app(create_engine("sqlite://")).openapi()
+    path = Path(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(schema, indent=2) + "\n")
+    typer.echo(f"Wrote {path} ({len(schema['paths'])} endpoints)")
 
 
 @app.command()

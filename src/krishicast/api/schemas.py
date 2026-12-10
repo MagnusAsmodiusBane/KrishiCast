@@ -75,6 +75,7 @@ class ForecastRow(Out):
     lower_t_ha: float | None
     upper_t_ha: float | None
     change_vs_trend_pct: float
+    area_ha: float | None = Field(description="Area sown in the latest published year")
 
 
 class ForecastMap(Out):
@@ -110,6 +111,7 @@ class ForecastDetail(Out):
     scenario_p90_t_ha: float
     change_vs_trend_pct: float
     latest_yield_t_ha: float | None
+    area_ha: float | None = Field(description="Area sown in the latest published year")
     drivers: list[Driver] = Field(description="Add up to nowcast - trend")
     season_runs: list[RunPoint]
     recent_yields: list[YieldPoint]

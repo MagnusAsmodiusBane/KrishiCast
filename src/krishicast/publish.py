@@ -124,6 +124,7 @@ def write_run(session: Session, res: pd.DataFrame, drivers: dict, model_meta: di
             scenario_p90_t_ha=float(r.scenario_p90),
             change_vs_trend_pct=float(r.change_vs_trend_pct),
             latest_yield_t_ha=_f(r.yield_lag1),
+            area_ha=_f(math.expm1(r.area_lag1_log)) if _f(r.area_lag1_log) is not None else None,
         )
         for r in res.itertuples()
     )
@@ -187,6 +188,32 @@ def write_reports(session: Session, reports: dict[str, object]) -> None:
         session.merge(Report(name=name, payload=payload, updated_at=now))
 
 
+class DatabaseUnavailableError(RuntimeError):
+    pass
+
+
+def check_database(engine: Engine) -> None:
+    """Connect once and check the serving tables exist, with a plain-words error."""
+    from sqlalchemy import inspect
+    from sqlalchemy.exc import OperationalError
+
+    where = engine.url.render_as_string(hide_password=True)
+    try:
+        with engine.connect() as conn:
+            tables = set(inspect(conn).get_table_names())
+    except OperationalError as exc:
+        raise DatabaseUnavailableError(
+            f"Can't reach the database at {where}. Is PostgreSQL running? "
+            "(pg_ctl -D ..\\pgdata status)"
+        ) from exc
+    missing = {"district", "forecast_run", "forecast", "forecast_driver", "report"} - tables
+    if missing:
+        raise DatabaseUnavailableError(
+            f"The database at {where} is missing tables {sorted(missing)}: "
+            "run `alembic upgrade head` (and `krishicast load-db` for districts)."
+        )
+
+
 def run(
     crops: list[str] | None = None,
     as_of: str | None = None,
@@ -199,6 +226,7 @@ def run(
     from krishicast.ml.train import REPORTS_DIR
 
     engine = engine or make_engine()
+    check_database(engine)  # fail in seconds, not after minutes of forecasting
     reports_dir = reports_dir or REPORTS_DIR
     ctx = LiveContext.load(models_dir)
     crops = crops or sorted(set(ctx.table["crop"]) & set(ctx.crops.crops))

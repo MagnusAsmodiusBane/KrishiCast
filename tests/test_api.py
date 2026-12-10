@@ -130,6 +130,7 @@ def client(tmp_path):
                     scenario_p90_t_ha=4.7,
                     change_vs_trend_pct=(nowcast / 4.8 - 1) * 100,
                     latest_yield_t_ha=4.5,
+                    area_ha=244700.0,
                 )
             )
         s.add(
@@ -232,6 +233,8 @@ def test_forecast_map_uses_the_latest_run(client):
     ]
     old = client.get("/api/v1/forecasts/wheat", params={"run_id": 1}).json()
     assert old["forecasts"][0]["nowcast_t_ha"] == 4.6
+    areas = {f["district_id"]: f["area_ha"] for f in body["forecasts"]}
+    assert areas == {"punjab--ludhiana": 244700.0, "maharashtra--nashik": None}
     assert client.get("/api/v1/forecasts/rice").status_code == 404
     assert client.get("/api/v1/forecasts/wheat", params={"run_id": 99}).status_code == 404
 
@@ -335,6 +338,7 @@ def test_publish_then_serve(tmp_path, monkeypatch):
         assert body["run"]["as_of"] == "2024-06-30"
         did = body["forecasts"][0]["district_id"]
         d = client.get(f"/api/v1/forecasts/rice/{did}").json()
+        assert d["area_ha"] > 0  # latest published area, carried from the yields
         total = sum(x["impact_t_ha"] for x in d["drivers"])
         assert total == pytest.approx(d["nowcast_t_ha"] - d["trend_t_ha"], abs=1e-6)
         assert len(d["drivers"]) <= publish.TOP_DRIVERS + 2  # + "other" + scenario spread
@@ -352,3 +356,15 @@ def test_publish_then_serve(tmp_path, monkeypatch):
         json.dumps(body)  # everything is plain JSON
     finally:
         get_settings.cache_clear()
+
+
+def test_publish_stops_early_with_a_clear_message(tmp_path):
+    from krishicast import publish
+
+    unreachable = create_engine(f"sqlite:///{tmp_path / 'no' / 'such' / 'dir.db'}")
+    with pytest.raises(publish.DatabaseUnavailableError, match="Can't reach the database"):
+        publish.check_database(unreachable)
+    empty = create_engine(f"sqlite:///{tmp_path / 'empty.db'}")
+    with pytest.raises(publish.DatabaseUnavailableError, match="alembic upgrade head"):
+        publish.check_database(empty)
+    publish.check_database(migrated_engine(tmp_path))  # all tables present: no error

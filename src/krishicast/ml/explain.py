@@ -57,7 +57,7 @@ GROUPS = {
     "trend_pred": "Recent yield history",
     "yield_lag1": "Recent yield history",
     "yield_mean5": "Recent yield history",
-    "area_lag1_log": "Area sown last year",
+    "area_lag1_log": "Area sown",
     "lat": "Location",
     "lon": "Location",
     "state": "Location",
