@@ -1,13 +1,54 @@
 # KrishiCast
 
-In-season crop yield forecasting for Indian districts. KrishiCast combines 25+ years of
-official district crop statistics with daily weather, soil and El Niño / Indian Ocean
-Dipole signals, and (in later phases) serves forecasts through a FastAPI backend and a
-React map dashboard.
+**District crop yield forecasts for India, updated as the season's weather comes in.**
 
-> **Status: phase 2 of 5, the model.** Phase 1 (data pipeline) is complete; phase 2 has
-> the feature table, baselines and a LightGBM model with year-by-year evaluation. The
-> PyTorch sequence model, prediction intervals and the API come next.
+**Live site:** https://magnusasmodiusbane.github.io/KrishiCast/
+
+KrishiCast forecasts six crops (rice, wheat, maize, cotton, soybean, groundnut) in every
+Indian district. Each forecast has an 80% range that has been checked against past
+seasons, and a breakdown of what moved it, from rainfall at flowering to recent yields.
+
+## Results
+
+Backtest over 2015–2022 (15,213 district-seasons), each year predicted by a model trained
+only on earlier years and only with yields that would have been published by then:
+
+| | Typical error | Better than the district trend |
+| --- | --- | --- |
+| At sowing | 0.628 t/ha | 12.4% |
+| At harvest | 0.622 t/ha | 13.3% |
+| 80% ranges | contain 84% of actual yields | |
+
+Details, limitations and what didn't work: [model card](docs/MODEL_CARD.md),
+[data card](docs/DATA_CARD.md).
+
+## How it's built
+
+```
+public data ──> pipeline ──> features ──> LightGBM ──> publish ──> PostgreSQL ──> FastAPI
+(DES yields,    (Python,     (growth-     + conformal              (forecasts,     (read-only)
+ NASA POWER,     Pandera,     stage        ranges                   reasons,            │
+ IMD rain,       Alembic)     weather)     + TreeSHAP                history)     export-site
+ SoilGrids,                               + in-season                                  │
+ NOAA ENSO)                                 scenarios                     static snapshot
+                                                                                       │
+                                                        React + TypeScript site on GitHub Pages
+```
+
+- **Data:** 52,571 clean district-crop-years from 455,359 official rows; 8.6M district-days
+  of weather; IMD gridded rain; soil; climate indices. Validated (Pandera), versioned in
+  PostgreSQL with migrations.
+- **Model:** LightGBM on weather anomalies by growth stage, trained on deviations from
+  each district's trend; split-conformal 80% ranges; exact TreeSHAP explanations.
+- **In-season nowcast:** weather so far + 16-day forecast + each past season for the rest
+  of it; accuracy measured at 0–100% of the season.
+- **Honest evaluation:** rolling-origin by year, unseen-district tests, and the same
+  4-year publication lag in training, testing and live use.
+- **Serving:** a publish job writes forecasts to PostgreSQL; a read-only FastAPI serves
+  them; the public site is a static export of the same API responses, so there's no
+  server to sleep or go down.
+- **Engineering:** 100+ Python tests, frontend unit and page tests, CI for both, typed API
+  client generated from OpenAPI, Docker.
 
 ## What phase 1 does
 
@@ -346,6 +387,37 @@ schema (`make api-types`); CI fails if the API changes without regenerating them
 `VITE_API_BASE_URL` to the API's address and add the site's origin to
 `KRISHICAST_API_CORS_ORIGINS`.
 
+## Phase 5: release and deploy
+
+The public website is static: GitHub Pages serves the built site plus a snapshot of every
+API response. Static hosting doesn't sleep (free API hosts spin down after ~15 minutes
+idle and take about a minute to wake), and each deploy replaces the old version only once
+the new one is complete.
+
+**Releasing new forecasts** (from your laptop, whenever you like):
+
+```bash
+pg_ctl -D ..\pgdata -l ..\pgdata\log.txt start    # PostgreSQL running
+krishicast release            # refresh recent weather, publish, export site-data/
+git add site-data
+git commit -m "Forecasts with weather to <date>"
+git push                      # GitHub builds and deploys the site (~2 minutes)
+```
+
+`release` keeps going if a source is down (it uses the data already on disk and says
+which step it skipped). Exporting the same forecasts twice gives a byte-identical
+snapshot, so there's nothing to commit unless something changed. The site keeps serving
+the last snapshot indefinitely, even if the local environment is deleted.
+
+**One-time setup:** repository Settings → Pages → Source: **GitHub Actions**. The
+`Website` workflow then builds on every push that touches `site-data/` or `frontend/`,
+deploys, and smoke-tests the live site; a failure emails the repository owner.
+
+**Running the API publicly (optional):** the Dockerfile serves the API on any container
+host (for example Render, with a free Neon PostgreSQL). Set `KRISHICAST_DATABASE_URL`,
+point `krishicast publish` at the same database, and add the site's origin to
+`KRISHICAST_API_CORS_ORIGINS`. The public site doesn't need it.
+
 ## Project layout
 
 ```text
@@ -358,8 +430,11 @@ src/krishicast/
   ml/                   features, baselines, LightGBM, evaluation, training,
                         prediction ranges, explanations, in-season nowcast
   publish.py            writes forecasts to the database for the API
+  site.py               static snapshot export and the one-command release
   api/                  FastAPI app, response schemas, endpoints
 frontend/               React + TypeScript website (map, district pages, accuracy)
+site-data/              snapshot of the published forecasts (built into the website)
+docs/                   model card, data card
 alembic/                database migrations
 tests/                  unit and end-to-end tests on small fixture files
 data/                   raw / interim / processed (git-ignored)
@@ -394,5 +469,6 @@ the full test suite, including the PostgreSQL COPY fast path.
    with El Niño analogs tested, realistic publication lag (a PyTorch sequence model was
    deferred: LightGBM on ~15 years of seasons leaves little for it to add)
 3. **Backend** (done): FastAPI over precomputed forecasts (publish job, read-only API)
-4. **Frontend** ← in progress: React + TypeScript map, district pages, accuracy page
-5. Ship: CI/CD, cloud deployment, scheduled publish job, model and data cards
+4. **Frontend** (done): React + TypeScript map, district pages, accuracy page
+5. **Ship** (done): static snapshot export, one-command release, GitHub Pages deploy with
+   smoke test, model and data cards

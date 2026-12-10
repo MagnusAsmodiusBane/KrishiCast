@@ -56,7 +56,7 @@ def _run(run_id, as_of, observed, latest):
 
 
 @pytest.fixture()
-def client(tmp_path):
+def seeded_engine(tmp_path):
     engine = migrated_engine(tmp_path)
     with Session(engine) as s, s.begin():
         s.add_all(
@@ -181,7 +181,12 @@ def client(tmp_path):
                 updated_at=dt.datetime(2026, 12, 9, tzinfo=dt.UTC),
             )
         )
-    return TestClient(create_app(engine))
+    return engine
+
+
+@pytest.fixture()
+def client(seeded_engine):
+    return TestClient(create_app(seeded_engine))
 
 
 def test_health(client):
@@ -368,3 +373,61 @@ def test_publish_stops_early_with_a_clear_message(tmp_path):
     with pytest.raises(publish.DatabaseUnavailableError, match="alembic upgrade head"):
         publish.check_database(empty)
     publish.check_database(migrated_engine(tmp_path))  # all tables present: no error
+
+
+# ---------------------------------------------------------------- static snapshot
+
+
+def test_static_paths():
+    from krishicast.site import static_path
+
+    assert static_path("/api/v1/meta") == "meta.json"
+    assert static_path("/api/v1/forecasts/wheat") == "forecasts/wheat.json"
+    assert static_path("/api/v1/forecasts/wheat/punjab--ludhiana") == (
+        "forecasts/wheat/punjab--ludhiana.json"
+    )
+    assert static_path("/api/v1/districts/geojson") == "districts/geojson.json"
+    assert static_path("/api/v1/districts/punjab--ludhiana/yields?crop=wheat") == (
+        "districts/punjab--ludhiana/yields/wheat.json"
+    )
+
+
+def test_export_site_matches_the_api(seeded_engine, tmp_path):
+    import tarfile
+    import time
+
+    from krishicast import site
+
+    out = tmp_path / "site-data" / "snapshot.tar.gz"
+    manifest = site.export_site(seeded_engine, out)
+    assert manifest["crops"] == ["wheat"] and manifest["weather_to"] == "2026-12-01"
+    with tarfile.open(out) as tar:
+        files = {m.name: json.load(tar.extractfile(m)) for m in tar.getmembers()}
+    api = TestClient(create_app(seeded_engine))
+    # Every file is exactly the API's response for the matching path.
+    for path in (
+        "/api/v1/meta",
+        "/api/v1/crops",
+        "/api/v1/accuracy",
+        "/api/v1/districts/geojson",
+        "/api/v1/forecasts/wheat",
+        "/api/v1/forecasts/wheat/punjab--ludhiana",
+        "/api/v1/districts/punjab--ludhiana/yields?crop=wheat",
+    ):
+        assert files[site.static_path(path)] == api.get(path).json(), path
+    # Every district on the wheat map has its own page in the snapshot.
+    listing = files["forecasts/wheat.json"]["forecasts"]
+    assert {f"forecasts/wheat/{r['district_id']}.json" for r in listing} <= set(files)
+    assert files["manifest.json"]["files"] == len(files) - 1
+    # Same data, same bytes: re-exporting without new forecasts changes nothing.
+    first = out.read_bytes()
+    time.sleep(1.1)  # a later export of the same forecasts must not differ
+    site.export_site(seeded_engine, out)
+    assert out.read_bytes() == first
+
+
+def test_export_refuses_an_empty_database(tmp_path):
+    from krishicast import site
+
+    with pytest.raises(RuntimeError, match="krishicast publish"):
+        site.export_site(migrated_engine(tmp_path, "empty.db"), tmp_path / "s.tar.gz")

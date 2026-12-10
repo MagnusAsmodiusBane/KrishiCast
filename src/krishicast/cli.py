@@ -235,6 +235,49 @@ def publish(
     typer.echo(done.to_string(index=False))
 
 
+@app.command("export-site")
+def export_site(
+    out: str = typer.Option("site-data/snapshot.tar.gz", help="Where to write the snapshot"),
+) -> None:
+    """Write every API response the website needs into one compressed snapshot."""
+    from krishicast import site
+    from krishicast.db.session import make_engine
+
+    manifest = site.export_site(make_engine(), Path(out))
+    typer.echo(
+        f"Wrote {out}: {manifest['files']:,} responses, {manifest['bytes'] / 1e6:.1f} MB, "
+        f"weather to {manifest['weather_to']}"
+    )
+
+
+@app.command()
+def release(
+    refresh: bool = typer.Option(True, help="Download recent weather first (--no-refresh: skip)"),
+) -> None:
+    """Refresh recent data, publish forecasts and export the website snapshot."""
+    from krishicast import publish, site
+
+    try:
+        manifest = site.release(refresh=refresh)
+    except publish.DatabaseUnavailableError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
+    for line in manifest["skipped"]:
+        typer.secho(f"Skipped (older data used): {line}", fg="yellow")
+    for row in manifest["published"]:
+        note = f"  {row['note']}" if row.get("note") else ""
+        typer.echo(f"  {row['crop']:<10} {row.get('districts', 0):>4} districts{note}")
+    typer.echo(
+        f"Snapshot: {manifest['files']:,} responses, {manifest['bytes'] / 1e6:.1f} MB, "
+        f"weather to {manifest['weather_to']}.\n"
+        "To update the website:\n"
+        "  git add site-data\n"
+        '  git commit -m "Forecasts with weather to '
+        f'{manifest["weather_to"]}"\n'
+        "  git push"
+    )
+
+
 @app.command()
 def openapi(
     out: str = typer.Option("frontend/openapi.json", help="Where to write the schema"),

@@ -49,6 +49,9 @@ function NotFound() {
   );
 }
 
+// The public site lives under /<repo>/ on GitHub Pages; Vite's base sets BASE_URL.
+const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
 export const router = createBrowserRouter([
   {
     element: <Layout />,
@@ -61,4 +64,4 @@ export const router = createBrowserRouter([
       { path: "*", element: <NotFound /> },
     ],
   },
-]);
+], { basename });

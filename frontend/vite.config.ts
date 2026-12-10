@@ -7,6 +7,8 @@ import { defineConfig } from "vite";
 const api = process.env.KRISHICAST_API ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
+  // "/" locally; "/<repo>/" for GitHub Pages (set by the deploy workflow).
+  base: process.env.VITE_BASE ?? "/",
   plugins: [react()],
   server: { proxy: { "/api": api, "/health": api } },
   preview: { proxy: { "/api": api, "/health": api } },

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { components } from "./schema";
+import { staticPath } from "./staticPath";
 
 type Schemas = components["schemas"];
 export type Run = Schemas["RunOut"];
@@ -18,8 +19,15 @@ export type Meta = Schemas["Meta"];
 export type DistrictProps = { district_id: string; name: string; state: string };
 export type DistrictShapes = FeatureCollection<Geometry, DistrictProps>;
 
-// Empty in development (Vite proxies /api); the API's URL in production builds.
+// Two ways to get data:
+// - live API: empty base in development (Vite proxies /api), or VITE_API_BASE_URL;
+// - static snapshot (VITE_STATIC_DATA=1, the public site): the same responses as
+//   files under <site>/data/, exported by `krishicast export-site`. No server to sleep.
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+export const STATIC = import.meta.env.VITE_STATIC_DATA === "1";
+
+export const dataUrl = (apiPath: string) =>
+  STATIC ? `${import.meta.env.BASE_URL}data/${staticPath(apiPath)}` : `${BASE}${apiPath}`;
 
 export class ApiError extends Error {
   constructor(
@@ -33,9 +41,9 @@ export class ApiError extends Error {
 export async function getJson<T>(path: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`);
+    res = await fetch(dataUrl(path));
   } catch {
-    throw new ApiError(0, "The forecast server can't be reached. Check that it is running.");
+    throw new ApiError(0, "The forecasts can't be reached. Check your connection and reload.");
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { detail?: string } | null;
@@ -55,14 +63,12 @@ export const useForecasts = (crop: string) =>
   useQuery({
     queryKey: ["forecasts", crop],
     queryFn: () => getJson<ForecastMap>(`/api/v1/forecasts/${enc(crop)}`),
-    retry: (n, err) => !(err instanceof ApiError && err.status === 404) && n < 2,
   });
 
 export const useForecastDetail = (crop: string, districtId: string) =>
   useQuery({
     queryKey: ["forecast", crop, districtId],
     queryFn: () => getJson<ForecastDetail>(`/api/v1/forecasts/${enc(crop)}/${enc(districtId)}`),
-    retry: (n, err) => !(err instanceof ApiError && err.status === 404) && n < 2,
   });
 
 export const useDistrictShapes = () =>

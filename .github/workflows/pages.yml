@@ -1,0 +1,97 @@
+name: Website
+
+# Builds the website from the committed forecast snapshot (site-data/) and publishes
+# it to GitHub Pages. Runs when the snapshot or the frontend changes. The site is
+# static files only: nothing to sleep, restart or run out of free hours.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site-data/**"
+      - "frontend/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits rather than cancelling a deploy midway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Snapshot present
+        run: |
+          test -f ../site-data/snapshot.tar.gz || {
+            echo "::error::site-data/snapshot.tar.gz is missing: run 'krishicast release' and commit it"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Build (static data, served under /<repo>/)
+        run: npm run build
+        env:
+          VITE_STATIC_DATA: "1"
+          VITE_BASE: /${{ github.event.repository.name }}/
+      - name: Add the forecast snapshot and the deep-link fallback
+        run: |
+          mkdir -p dist/data
+          tar xzf ../site-data/snapshot.tar.gz -C dist/data
+          cp dist/index.html dist/404.html
+          echo "Files: $(find dist -type f | wc -l), size: $(du -sh dist | cut -f1)"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # Check the live site straight after each deploy: home page, the data manifest, and
+  # one forecast file. A failure here emails the repo owner.
+  smoke-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Live site answers
+        env:
+          URL: ${{ needs.deploy.outputs.url }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS "${URL}" | grep -q "KrishiCast" \
+              && curl -fsS "${URL}data/manifest.json" -o manifest.json; then
+              break
+            fi
+            echo "Not live yet (attempt ${attempt}); waiting"; sleep 20
+          done
+          python3 - <<'PY'
+          import json, sys, urllib.request, os
+          url = os.environ["URL"]
+          m = json.load(open("manifest.json"))
+          crop = m["crops"][0]
+          with urllib.request.urlopen(f"{url}data/forecasts/{crop}.json") as r:
+              n = len(json.load(r)["forecasts"])
+          print(f"Live: weather to {m['weather_to']}, crops {m['crops']}, {crop}: {n} districts")
+          sys.exit(0 if n > 0 else 1)
+          PY
